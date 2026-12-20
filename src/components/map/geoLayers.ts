@@ -38,11 +38,13 @@ export function addImportedFeature(
   const layer = geoLayer.getLayers()[0]
   if (!layer) return null
 
+  const isArea = feature.geometry?.type === 'Polygon' || feature.geometry?.type === 'MultiPolygon'
   if (opts.label && 'setStyle' in layer) {
-    // Etiqueta permanente com nome/medida
+    // Áreas: etiqueta fixa com nome/medida. Linhas (ex.: curvas de nível): só ao passar o mouse
     ;(layer as any).bindTooltip?.(opts.label, {
-      permanent: true,
-      direction: 'center',
+      permanent: isArea,
+      sticky: !isArea,
+      direction: isArea ? 'center' : 'top',
       className: 'geo-label',
     })
   } else if (opts.label) {

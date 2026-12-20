@@ -44,6 +44,8 @@ interface MapSidebarProps {
   onClose: () => void
   onSelectLand: (land: Land) => void
   onNavigateToLand?: (land: Land) => void
+  /** Leva o mapa até a área delimitada do terreno */
+  onFocusLand?: (land: Land) => void
   onToggleFileVisibility: (file: GeoFileRecord) => void
   onLinkFile: (file: GeoFileRecord, landId: string) => void
   onDeleteFile: (file: GeoFileRecord) => void
@@ -84,6 +86,7 @@ export function MapSidebar({
   onClose,
   onSelectLand,
   onNavigateToLand,
+  onFocusLand,
   onToggleFileVisibility,
   onLinkFile,
   onDeleteFile,
@@ -286,6 +289,7 @@ export function MapSidebar({
             onNavigateToLand={
               item.land && onNavigateToLand ? () => onNavigateToLand(item.land!) : undefined
             }
+            onLocate={item.land && onFocusLand ? () => onFocusLand(item.land!) : undefined}
             onDelete={
               // Só quem edita pode excluir áreas (parceiro e consulta só veem)
               canEdit && item.feature && onDeleteFeature
@@ -324,6 +328,7 @@ function PanelCard({
   onToggleExpand,
   onVisualize,
   onNavigateToLand,
+  onLocate,
   onDelete,
   children,
 }: {
@@ -332,6 +337,7 @@ function PanelCard({
   onToggleExpand?: () => void
   onVisualize: () => void
   onNavigateToLand?: () => void
+  onLocate?: () => void
   onDelete?: () => void
   children?: React.ReactNode
 }) {
@@ -366,7 +372,22 @@ function PanelCard({
       </div>
 
       {(item.areaSqm || item.perimeterM) && (
-        <div className="rounded-lg bg-brand-papel px-2.5 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs border border-brand-line/60">
+        <div
+          role={onLocate ? 'button' : undefined}
+          tabIndex={onLocate ? 0 : undefined}
+          onClick={onLocate}
+          onKeyDown={(e) => {
+            if (onLocate && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault()
+              onLocate()
+            }
+          }}
+          title={onLocate ? 'Ver a área no mapa' : undefined}
+          className={cn(
+            'rounded-lg bg-brand-papel px-2.5 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs border border-brand-line/60',
+            onLocate && 'cursor-pointer hover:border-brand-terracota/60 hover:bg-white/70 transition-colors',
+          )}
+        >
           {item.areaSqm ? (
             <span className="flex items-center gap-1.5 text-brand-grafite">
               <MapPin className="w-3.5 h-3.5 text-brand-terracota shrink-0" />
@@ -390,6 +411,16 @@ function PanelCard({
 
       <div className="flex items-center justify-between pt-1 gap-2 flex-wrap">
         <div className="flex items-center gap-3">
+          {onLocate && (
+            <button
+              onClick={onLocate}
+              className="flex items-center gap-1 text-xs font-semibold text-brand-terracota hover:underline transition-colors"
+              title="Levar o mapa até a área do terreno"
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              Ver no mapa
+            </button>
+          )}
           <button
             onClick={onVisualize}
             className="flex items-center gap-1 text-xs font-semibold text-brand-terracota hover:underline transition-colors"

@@ -225,6 +225,47 @@ export function MapView({
     return m
   }, [lands])
 
+  // Geometrias de área de um terreno: ficha → áreas salvas → KMZ/KML anexado.
+  // Polígonos têm prioridade; linhas (ex.: curvas de nível) só se não houver polígono.
+  const landAreaGeometries = (landId: string): Geometry[] => {
+    const all: Geometry[] = []
+    const land = landById.get(landId)
+    const own = land ? parseLandGeometry(land) : null
+    if (own) all.push(own)
+    for (const f of features) {
+      if (f.land_id !== landId) continue
+      const g = safeParse(f.geometry)
+      if (g) all.push(g)
+    }
+    for (const att of attachments) {
+      if (att.landId !== landId) continue
+      for (const feat of att.features) if (feat.geometry) all.push(feat.geometry)
+    }
+    const polys = all.filter((g) => g.type === 'Polygon' || g.type === 'MultiPolygon')
+    return polys.length ? polys : all
+  }
+  // Margens para enquadrar áreas sem ficarem atrás do painel lateral e da barra superior
+  const sidebarOpenRef = useRef(sidebarOpen)
+  sidebarOpenRef.current = sidebarOpen
+  const areaFitPadding = () => {
+    const wide = typeof window !== 'undefined' && window.innerWidth >= 768
+    const top = toolbarBottom + 70
+    return {
+      paddingTopLeft: [wide && sidebarOpenRef.current ? 380 : 40, top] as [number, number],
+      paddingBottomRight: [60, 40] as [number, number],
+    }
+  }
+  // Terrenos que já têm área desenhada no mapa: não ganham pin pelo endereço
+  const landsWithArea = useMemo(() => {
+    const set = new Set<string>()
+    for (const land of lands) if (parseLandGeometry(land)) set.add(land.id)
+    for (const f of features) if (f.land_id) set.add(f.land_id)
+    for (const att of attachments) if (att.features.length) set.add(att.landId)
+    return set
+  }, [lands, features, attachments])
+  const landsWithAreaRef = useRef(landsWithArea)
+  landsWithAreaRef.current = landsWithArea
+
   // ---- Inicialização do mapa ----
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
@@ -445,8 +486,8 @@ export function MapView({
               }
             }
           })
-        } else {
-          // Sem geometria: marcador geocodificado pelo endereço (cache local)
+        } else if (!landsWithAreaRef.current.has(land.id)) {
+          // Sem nenhuma área (ficha, área salva ou KMZ): marcador pelo endereço (cache local)
           const key = `${land.address || ''}|${land.city || ''}`
           const cached = geoCache.get(key)
           const handleOpenDetails = () => onSelectLandRef.current(land)
@@ -492,7 +533,27 @@ export function MapView({
       }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lands, stages, mapReady])
+  }, [lands, stages, mapReady, landsWithArea])
+
+  // ---- Visão inicial: enquadra as áreas dos terrenos (uma vez), em vez do Brasil inteiro ----
+  const didInitialFitRef = useRef(false)
+  useEffect(() => {
+    const map = mapRef.current as any
+    if (!map || !mapReady || didInitialFitRef.current || focusTarget) return
+    const geoms: Geometry[] = []
+    for (const id of landsWithArea) geoms.push(...landAreaGeometries(id))
+    if (!geoms.length) return
+    didInitialFitRef.current = true
+    void import('leaflet').then((Lmod) => {
+      const Lm = ((Lmod as any).default ?? Lmod) as typeof L
+      const b = Lm.geoJSON({
+        type: 'FeatureCollection',
+        features: geoms.map((g) => ({ type: 'Feature', properties: {}, geometry: g })),
+      } as any).getBounds()
+      if (b.isValid()) map.fitBounds(b, { ...areaFitPadding(), maxZoom: 15 })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, landsWithArea, focusTarget])
 
   // ---- Desenho (Geoman) ----
   const { layersRef: geomanLayers } = useGeoman({
@@ -872,7 +933,14 @@ export function MapView({
           const geom = feat.geometry
           if (!geom) continue
 
-          const featLabel = feat.label && feat.label !== 'Elemento' ? feat.label : att.fileName
+          const isArea = geom.type === 'Polygon' || geom.type === 'MultiPolygon'
+          // Área do terreno: etiqueta com o terreno (código e nome); linhas mantêm o nome do KMZ
+          const featLabel =
+            isArea && land
+              ? `${land.code ? land.code + ' · ' : ''}${land.name}`
+              : feat.label && feat.label !== 'Elemento'
+                ? feat.label
+                : att.fileName
           const areaLabel = feat.areaSqm
             ? ` • ${Math.round(feat.areaSqm).toLocaleString('pt-BR')} m²`
             : ''
@@ -1554,19 +1622,20 @@ export function MapView({
   const focusLand = (land: Land) => {
     const map = mapRef.current as any
     if (!map) return
-    const geometry = parseLandGeometry(land)
-    if (geometry) {
+    // Área do terreno (ficha, área delimitada ou KMZ anexado): enquadra a delimitação
+    const areas = landAreaGeometries(land.id)
+    if (areas.length) {
       void import('leaflet').then((Lmod) => {
         const Lm = ((Lmod as any).default ?? Lmod) as typeof L
-        const gj = Lm.geoJSON(geometry as any)
-        const b = gj.getBounds()
-        if (b.isValid()) {
-          map.fitBounds(b, { padding: [60, 60], maxZoom: 17 })
-          return
-        }
+        const b = Lm.geoJSON({
+          type: 'FeatureCollection',
+          features: areas.map((g) => ({ type: 'Feature', properties: {}, geometry: g })),
+        } as any).getBounds()
+        if (b.isValid()) map.fitBounds(b, { ...areaFitPadding(), maxZoom: 17 })
       })
+      return
     }
-    // Marker: usa o cache de geocodificação
+    // Sem área: usa o endereço (cache de geocodificação)
     const key = `${land.address || ''}|${land.city || ''}`
     const pos = geoCache.get(key)
     if (pos) {
@@ -1861,6 +1930,7 @@ export function MapView({
                 onSelectLand(land)
               }
             }}
+            onFocusLand={focusLand}
             onToggleFileVisibility={toggleFileVisibility}
             onLinkFile={linkFile}
             onDeleteFile={deleteFile}
