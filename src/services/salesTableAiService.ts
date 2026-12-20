@@ -27,6 +27,7 @@ const HEADERS = [
   'Preço Tabela',
   'Categoria',
   'Status',
+  'Valor com desconto',
 ]
 
 function fmt(n: number | null, decimals: number): string {
@@ -55,7 +56,7 @@ export async function readSalesTableWithAi(file: File): Promise<AiSalesTableResu
   if (upErr) throw new Error('Não foi possível enviar o arquivo para leitura.')
 
   let res: {
-    rows: [string, string, string, number | null, number | null, string, string][]
+    rows: [string, string, string, number | null, number | null, string, string, (number | null)?][]
     development: string
     builder: string
     city: string
@@ -83,6 +84,7 @@ export async function readSalesTableWithAi(file: File): Promise<AiSalesTableResu
     fmt(r[4], 2),
     r[5] || '',
     r[6] || '',
+    fmt(r[7] ?? null, 2),
   ])
   return {
     sheet: { headers: HEADERS, rows },

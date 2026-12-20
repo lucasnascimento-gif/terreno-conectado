@@ -17,6 +17,8 @@ export interface ColumnMapping {
   status: number // índice do status
   block?: number // índice da coluna BLOCO/TORRE (opcional)
   development?: number // índice da coluna EMPREENDIMENTO (opcional)
+  floor?: number // índice da coluna ANDAR (opcional; vazio repete o andar de cima)
+  final?: number // índice da coluna FINAL (opcional; "1 e 8" = duas unidades)
 }
 
 /**
@@ -334,13 +336,48 @@ export function guessColumnMapping(headers: string[]): ColumnMapping {
     status: -1,
     block: -1,
     development: -1,
+    floor: -1,
+    final: -1,
   }
 
+  // Colunas que têm "valor"/"preço" no nome mas não são o preço da unidade
+  const NOT_UNIT_PRICE = /(m2|metro|fin|financ|dif|entrada|ato|parcela|mensal|anual|renda|bompagador|sinal|chaves|desconto|promo|avaliacao|vendido|imovel)/
+  // Preço de tabela: primeiro um cabeçalho com "tabela" ou "valor total"; senão "valor"/"preço" genérico
+  const norm0 = (s: string) =>
+    String(s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, '')
+  const preferred = headers.findIndex((h) => {
+    const n = norm0(h)
+    return (n.includes('tabela') || n === 'valortotal' || n === 'precototal') && !NOT_UNIT_PRICE.test(n.replace('tabela', ''))
+  })
+  if (preferred >= 0) mapping.table_price = preferred
+
   headers.forEach((h, idx) => {
+    if (idx === mapping.table_price) return
     const rawClean = String(h || '')
       .trim()
       .toLowerCase()
     const nh = norm(h)
+
+    if (mapping.floor === -1 && (nh === 'andar' || nh === 'pavimento')) {
+      mapping.floor = idx
+      return
+    }
+    if (mapping.final === -1 && nh === 'final') {
+      mapping.final = idx
+      return
+    }
+    if (mapping.status === -1 && (nh === 'dispo' || nh.startsWith('disponib') || nh === 'disponivel')) {
+      mapping.status = idx
+      return
+    }
+    if (mapping.promotional_price === -1 && (nh.includes('comdesconto') || nh === 'valordoimovel')) {
+      mapping.promotional_price = idx
+      return
+    }
 
     if (
       mapping.category === -1 &&
@@ -375,7 +412,7 @@ export function guessColumnMapping(headers: string[]): ColumnMapping {
       mapping.promotional_price === -1 &&
       (nh.includes('promocional') ||
         nh.includes('promo') ||
-        nh.includes('desconto') ||
+        (nh.includes('desconto') && nh !== 'desconto') ||
         nh.includes('condicional'))
     ) {
       mapping.promotional_price = idx
@@ -386,10 +423,8 @@ export function guessColumnMapping(headers: string[]): ColumnMapping {
       mapping.sold_price = idx
     } else if (
       mapping.table_price === -1 &&
-      (nh.includes('tabela') ||
-        nh.includes('valor') ||
-        nh.includes('preco') ||
-        nh.includes('avaliacao'))
+      (nh.includes('tabela') || nh.includes('valor') || nh.includes('preco')) &&
+      !NOT_UNIT_PRICE.test(nh)
     ) {
       mapping.table_price = idx
     } else if (
@@ -422,6 +457,12 @@ export function guessColumnMapping(headers: string[]): ColumnMapping {
     }
   })
 
+  // Só existe "Valor do Imóvel"/"com desconto": ele é o único preço da unidade
+  if (mapping.table_price === -1 && mapping.promotional_price >= 0) {
+    mapping.table_price = mapping.promotional_price
+    mapping.promotional_price = -1
+  }
+
   return mapping
 }
 
@@ -437,30 +478,38 @@ export function convertRowsToUnits(
   const result: SalesUnitItem[] = []
   const fallbackDev = inferDevelopmentFromFileName(sourceFileName)
 
+  let lastFloor = ''
+
   rows.forEach((row, rowIdx) => {
-    const getVal = (idx: number) => (idx >= 0 && row[idx] !== undefined ? row[idx].trim() : '')
+    const getVal = (idx: number | undefined) =>
+      idx !== undefined && idx >= 0 && row[idx] !== undefined ? String(row[idx]).trim() : ''
 
     const cat = getVal(mapping.category) || defaultCategory
     const typology = expandTypology(getVal(mapping.typology) || 'Padrão')
-    const area = parseFlexibleNumber(getVal(mapping.private_area))
+    const area = parseAreaNumber(getVal(mapping.private_area))
     let tablePrice = parseFlexibleNumber(getVal(mapping.table_price))
     const promoPrice = parseFlexibleNumber(getVal(mapping.promotional_price))
     let soldPrice = parseFlexibleNumber(getVal(mapping.sold_price))
-    const blockVal = mapping.block !== undefined ? getVal(mapping.block) : ''
-    const developmentVal = mapping.development !== undefined ? getVal(mapping.development) : ''
+    const blockVal = getVal(mapping.block)
+    const developmentVal = getVal(mapping.development)
     const rawUnitId = getVal(mapping.unit_identifier)
-    // Identificador da unidade: UNIDADE + BLOCO quando houver (ex.: "Bloco 2 - 101")
-    const fullUnitId = blockVal
-      ? `Bloco ${blockVal} - ${rawUnitId || `Unidade ${rowIdx + 1}`}`
-      : rawUnitId || `Unidade ${rowIdx + 1}`
+
+    // Andar: célula vazia repete o andar da linha de cima (planilhas por andar)
+    const floorCell = getVal(mapping.floor)
+    if (floorCell) lastFloor = floorCell.replace(/\.0+$/, '')
+    const floor = mapping.floor !== undefined && mapping.floor >= 0 ? lastFloor : ''
+
+    // Linhas sem área e sem preço (títulos, observações "*As condições...") não são unidades
+    if (!(area > 0 || tablePrice > 0 || promoPrice > 0 || soldPrice > 0)) return
+
     const rawStatus = getVal(mapping.status)
     const normStatus = normalizeHeader(rawStatus)
 
     // Classificação estrita de status:
     // Apenas "VENDIDO" ou "VENDIDA" (com trim e sem case sensitivity) marca como vendida.
     // "RESERVADO" / "RESERVADA" marca como reservada.
-    // Células vazias, "Disponível", "DISPONÍVEL" ou qualquer outro texto inesperado
-    // devem ser tratadas como DISPONÍVEL, mantendo o preço em table_price.
+    // Células vazias, "Disponível", números ou qualquer outro texto inesperado
+    // são tratados como DISPONÍVEL, mantendo o preço em table_price.
     const isSold =
       normStatus === 'vendido' || normStatus === 'vendida' || /^vendid[oa]s?$/.test(normStatus)
     const isReserved =
@@ -479,10 +528,33 @@ export function convertRowsToUnits(
     if (isSold) status = 'vendida'
     else if (isReserved) status = 'reservada'
 
-    // Só inclui linha se tiver identificação ou metragem ou algum preço
-    if (area > 0 || tablePrice > 0 || promoPrice > 0 || soldPrice > 0 || fullUnitId) {
+    // Final "1 e 8" (ou "1/8", "1, 8") = a mesma linha vale para duas unidades
+    const finalCell = getVal(mapping.final).replace(/\.0+$/, '')
+    const finals = finalCell
+      ? finalCell
+          .split(/\s+e\s+|[/,;&]/i)
+          .map((f) => f.trim())
+          .filter(Boolean)
+      : ['']
+
+    finals.forEach((fin, k) => {
+      let unitId = rawUnitId
+      if (!unitId && fin) {
+        // Andar + final: 16 + 1 → "161"; térreo/garden (texto ou 0) → "Gardens 1"
+        if (/^\d+$/.test(floor) && Number(floor) > 0) unitId = `${floor}${fin}`
+        else if (floor && floor !== '0') unitId = `${floor} ${fin}`
+        else unitId = `Final ${fin}`
+      }
+      if (!unitId) unitId = `Unidade ${result.length + 1}`
+      // Identificador com bloco/torre (ex.: "Torre A - A-101"; "Bloco 2 - 101")
+      let fullUnitId = unitId
+      if (blockVal) {
+        const label = /^(bloco|torre|quadra|ed|edif)/i.test(blockVal) ? blockVal : `Bloco ${blockVal}`
+        fullUnitId = `${label} - ${unitId}`
+      }
+
       result.push({
-        id: `unit_${Date.now()}_${rowIdx}_${Math.random().toString(36).slice(2, 6)}`,
+        id: `unit_${Date.now()}_${rowIdx}_${k}_${Math.random().toString(36).slice(2, 6)}`,
         category: cat,
         typology: typology || `${area ? `${area} m²` : 'Padrão'}`,
         private_area: area,
@@ -493,10 +565,17 @@ export function convertRowsToUnits(
         status,
         notes: developmentVal || fallbackDev || undefined,
       })
-    }
+    })
   })
 
   return result
+}
+
+/** Área: "65,380m²" é 65,38 m² (vírgula decimal), não 65.380 */
+export function parseAreaNumber(val: unknown): number {
+  const str = String(val ?? '').replace(/[m²\s\u00A0]/gi, '')
+  if (/^\d+,\d+$/.test(str)) return parseFloat(str.replace(',', '.'))
+  return parseFlexibleNumber(val)
 }
 
 /** "2Q" → "2 quartos"; "3D" → "3 dormitórios"; demais mantidos como estão */

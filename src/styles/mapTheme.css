@@ -78,16 +78,18 @@
 }
 
 /* ---- Controles de desenho (Geoman) abaixo da barra flutuante e ao lado do painel ---- */
-.map-shell .leaflet-left .leaflet-top {
-  margin-top: 64px;
-  transition: margin 0.2s ease;
+/* No Leaflet o canto é um só elemento (.leaflet-top.leaflet-left). Fica abaixo da
+   barra superior e da busca, que também acompanham a altura real da barra. */
+.map-shell .leaflet-top.leaflet-left {
+  top: calc(var(--map-toolbar-bottom, 64px) + 60px);
+  transition: left 0.2s ease;
 }
-.map-shell.sidebar-open .leaflet-left .leaflet-top {
-  margin-left: 352px;
+.map-shell.sidebar-open .leaflet-top.leaflet-left {
+  left: 344px;
 }
 @media (max-width: 767px) {
-  .map-shell.sidebar-open .leaflet-left .leaflet-top {
-    margin-left: 0;
+  .map-shell.sidebar-open .leaflet-top.leaflet-left {
+    left: 0;
   }
 }
 
@@ -114,7 +116,7 @@
 
 /* ---- Busca de endereço: reposicionada sob a barra flutuante, alinhada ao painel ---- */
 .map-search-wrap {
-  top: 64px !important;
+  top: var(--map-toolbar-bottom, 64px) !important;
   transition: left 0.2s ease;
 }
 .map-shell.sidebar-open .map-search-wrap {

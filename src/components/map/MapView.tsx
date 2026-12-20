@@ -1,6 +1,7 @@
 // Tela "Mapa de Terrenos" — Leaflet + ESRI World Imagery / OSM, Geoman, importação KMZ
 // e painel lateral flutuante. Tema escuro em tela cheia (satélite como fundo).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import L from 'leaflet'
 import type { Feature, FeatureCollection, Geometry } from 'geojson'
 import { useAuth } from '@/contexts/AuthContext'
@@ -122,6 +123,19 @@ export function MapView({
   const canDraw = canEdit && !isPartner
 
   const containerRef = useRef<HTMLDivElement>(null)
+  // Altura real da barra superior: em telas estreitas ela quebra em duas linhas,
+  // e o painel lateral e a busca descem junto para não ficarem por baixo dela.
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  const [toolbarBottom, setToolbarBottom] = useState(64)
+  useEffect(() => {
+    const el = toolbarRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const update = () => setToolbarBottom(Math.round(el.offsetTop + el.offsetHeight + 12))
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const mapRef = useRef<L.Map | null>(null)
   const [mapReady, setMapReady] = useState(false)
   const [baseLayer, setBaseLayer] = useState<BaseMapId>('satellite')
@@ -1595,12 +1609,16 @@ export function MapView({
         'map-shell h-full w-full relative overflow-hidden',
         sidebarOpen && 'sidebar-open',
       )}
+      style={{ '--map-toolbar-bottom': `${toolbarBottom}px` } as CSSProperties}
     >
       {/* Mapa de satélite em tela cheia (fundo) */}
       <div ref={containerRef} className="absolute inset-0 z-0" />
 
       {/* ---- Barra superior flutuante ---- */}
-      <div className="absolute top-3 left-3 right-3 z-[1000] flex flex-wrap items-start gap-2 sm:gap-3 pointer-events-none">
+      <div
+        ref={toolbarRef}
+        className="absolute top-3 left-3 right-3 z-[1000] flex flex-wrap items-start gap-2 sm:gap-3 pointer-events-none"
+      >
         {/* Esquerda: logo + badge Satélite HD */}
         <div className="pointer-events-auto flex items-center gap-2 h-10 pl-2 pr-3 rounded-xl bg-brand-papel-light/95 backdrop-blur border border-brand-line shadow-md shrink-0">
           <div className="w-6 h-6 rounded-full bg-brand-terracota/15 border border-brand-terracota/40 flex items-center justify-center">
@@ -1820,7 +1838,7 @@ export function MapView({
         <div
           className={cn(
             'absolute z-[900] bg-brand-papel-light/95 backdrop-blur border border-brand-line rounded-2xl overflow-hidden shadow-2xl',
-            'inset-x-2 bottom-2 md:inset-x-auto md:top-[64px] md:bottom-3 md:left-3 md:w-[340px]',
+            'inset-x-2 bottom-2 md:inset-x-auto md:top-[var(--map-toolbar-bottom,64px)] md:bottom-3 md:left-3 md:w-[340px]',
           )}
         >
           <MapSidebar

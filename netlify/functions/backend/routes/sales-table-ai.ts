@@ -19,7 +19,7 @@ const PROMPT = [
   '  "data_referencia": "AAAA-MM-DD da tabela, se aparecer, senão vazio",',
   '  "observacao": "aviso curto se algo ficou ilegível ou ambíguo, senão vazio",',
   '  "linhas": [',
-  '    ["unidade", "bloco/torre", "tipologia", area_privativa, preco_tabela, "categoria", "status"]',
+  '    ["unidade", "bloco/torre", "tipologia", area_privativa, preco_tabela, "categoria", "status", preco_com_desconto]',
   '  ]',
   '}',
   '',
@@ -27,18 +27,22 @@ const PROMPT = [
   '- unidade: número/identificação (ex.: "104"); vazio se a tabela não lista unidades.',
   '- tipologia: ex.: "2 dorms", "2 dorms c/ suíte", "Studio"; vazio se não houver.',
   '- area_privativa: número em m² com ponto decimal (ex.: 45.32), ou null.',
-  '- preco_tabela: preço total da unidade em reais, número com ponto decimal, sem "R$" nem',
-  '  separador de milhar (ex.: 259900.00). Se houver mais de um preço (à vista, tabela,',
-  '  financiado), use o preço de tabela/total. Nunca use preço por m², parcela ou entrada.',
+  '- preco_tabela: preço CHEIO de tabela da unidade em reais (o "Valor total", "Valor Tabela"),',
+  '  SEM desconto, número com ponto decimal, sem "R$" nem separador de milhar (ex.: 259900.00).',
+  '  Se houver mais de um preço (à vista, tabela, financiado, com desconto), use o de tabela/total',
+  '  cheio. Nunca use preço por m², parcela, entrada, desconto ou valor com desconto aqui.',
   '- categoria: se a tabela indicar a faixa do Minha Casa Minha Vida (da unidade ou do',
   '  empreendimento inteiro), escreva "MCMV Faixa N"; se indicar SBPE/médio/alto padrão,',
   '  escreva isso; senão vazio. Não deduza a faixa pelo preço.',
   '- status: "disponível", "vendida" ou "reservada" se a tabela indicar; senão vazio.',
+  '- preco_com_desconto: o "valor com desconto" / "valor do imóvel" da unidade, se a tabela',
+  '  tiver essa coluna, no mesmo formato do preco_tabela; senão null.',
+  '- Se uma linha vale para mais de uma unidade (ex.: final "1 e 8"), gere uma linha por unidade.',
   '- Se a tabela agrupa por tipologia sem unidades (ex.: "2 dorms 45 m² a partir de',
   '  R$ 250 mil"), gere uma linha por tipologia com unidade vazia.',
 ].join('\n')
 
-type Row = [string, string, string, number | null, number | null, string, string]
+type Row = [string, string, string, number | null, number | null, string, string, number | null]
 
 function toNumber(v: unknown): number | null {
   if (typeof v === 'number' && Number.isFinite(v)) return v
@@ -137,6 +141,7 @@ export function registerSalesTableAi(route: RouteRegistrar) {
           toNumber(r[4]),
           String(r[5] ?? '').trim(),
           String(r[6] ?? '').trim(),
+          toNumber(r[7]),
         ]
         if (row[4] == null && !row[2] && !row[0]) continue
         rows.push(row)

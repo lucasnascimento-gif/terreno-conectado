@@ -327,6 +327,50 @@ export function SalesTableImportModal({
                 </Select>
               </div>
 
+              <div className="space-y-1">
+                <Label className="text-xs">Andar (vazio repete o andar de cima)</Label>
+                <Select
+                  value={(mapping.floor ?? -1) >= 0 ? String(mapping.floor) : 'none'}
+                  onValueChange={(val) =>
+                    setMapping({ ...mapping, floor: val === 'none' ? -1 : parseInt(val, 10) })
+                  }
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="Selecione a coluna" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">-- Sem coluna de andar --</SelectItem>
+                    {parsedSheet.headers.map((h, i) => (
+                      <SelectItem key={i} value={String(i)} className="text-xs">
+                        Coluna {i + 1}: {h || `(Sem nome ${i + 1})`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs">Final (ex.: "1 e 8" vira 2 unidades)</Label>
+                <Select
+                  value={(mapping.final ?? -1) >= 0 ? String(mapping.final) : 'none'}
+                  onValueChange={(val) =>
+                    setMapping({ ...mapping, final: val === 'none' ? -1 : parseInt(val, 10) })
+                  }
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="Selecione a coluna" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">-- Sem coluna de final --</SelectItem>
+                    {parsedSheet.headers.map((h, i) => (
+                      <SelectItem key={i} value={String(i)} className="text-xs">
+                        Coluna {i + 1}: {h || `(Sem nome ${i + 1})`}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               {/* Categoria do Produto */}
               <div className="space-y-1">
                 <Label className="text-xs">Categoria do Produto</Label>
@@ -403,7 +447,7 @@ export function SalesTableImportModal({
 
               {/* Preço de Tabela */}
               <div className="space-y-1">
-                <Label className="text-xs">Preço de Tabela (R$)</Label>
+                <Label className="text-xs">Preço de Tabela, cheio (R$) · usado no ticket</Label>
                 <Select
                   value={mapping.table_price >= 0 ? String(mapping.table_price) : 'none'}
                   onValueChange={(val) =>
@@ -426,7 +470,7 @@ export function SalesTableImportModal({
 
               {/* Preço Promocional */}
               <div className="space-y-1">
-                <Label className="text-xs">Preço Promocional (R$)</Label>
+                <Label className="text-xs">Preço com Desconto (R$) · só referência</Label>
                 <Select
                   value={
                     mapping.promotional_price >= 0 ? String(mapping.promotional_price) : 'none'

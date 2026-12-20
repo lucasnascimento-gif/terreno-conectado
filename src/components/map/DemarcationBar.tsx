@@ -73,7 +73,7 @@ export function DemarcationHint({ pointsCount }: { pointsCount: number }) {
         ? 'Continue clicando no contorno do terreno (mínimo de 3 pontos)'
         : 'Clique no primeiro ponto (verde) ou em "Concluir" para fechar a área'
   return (
-    <div className="absolute top-[132px] left-1/2 -translate-x-1/2 z-[1000] pointer-events-none flex items-center gap-2 px-4 py-2 rounded-full bg-brand-grafite/90 text-yellow-200 text-xs font-semibold shadow-lg backdrop-blur">
+    <div className="absolute top-[calc(var(--map-toolbar-bottom,64px)+68px)] left-1/2 -translate-x-1/2 z-[1000] pointer-events-none flex items-center gap-2 px-4 py-2 rounded-full bg-brand-grafite/90 text-yellow-200 text-xs font-semibold shadow-lg backdrop-blur">
       <MapPin className="w-3.5 h-3.5 text-yellow-300" />
       <span>{text}</span>
     </div>
