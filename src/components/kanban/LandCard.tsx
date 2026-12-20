@@ -113,7 +113,7 @@ export function LandCard({ land, stage, onClick, onDragStart, onSendEmail }: Lan
             )}
           </span>
         </div>
-        {land.sqm_price && (
+        {!!land.sqm_price && (
           <div className="flex items-center justify-between text-[11px] text-brand-grafite-muted pt-0.5 border-t border-brand-line">
             <span>Valor do m²:</span>
             <span className="font-medium text-brand-grafite">

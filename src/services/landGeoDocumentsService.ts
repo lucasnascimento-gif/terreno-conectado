@@ -43,8 +43,9 @@ export function resolveGeoFileName(doc: LandDocument): string {
   if (!rawFile) return title || 'anexo.kmz'
 
   // PocketBase pode adicionar sufixo aleatório: "meu_terreno_abcdef1234.kmz"
-  const extMatch = rawFile.match(/\.(kmz|kml|geojson|json)$/i)
-  const ext = extMatch ? extMatch[0].toLowerCase() : '.kmz'
+  // Usa a extensão real do arquivo (um PDF continua sendo PDF, não vira .kmz)
+  const extMatch = rawFile.match(/\.[a-z0-9]+$/i)
+  const ext = extMatch ? extMatch[0].toLowerCase() : ''
 
   if (title) {
     return `${title}${ext}`

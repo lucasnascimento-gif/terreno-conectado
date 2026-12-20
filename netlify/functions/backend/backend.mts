@@ -14,6 +14,8 @@ import { registerPartners } from './routes/partners'
 import { registerMunicipalities } from './routes/municipalities'
 import { registerMarketKpis } from './routes/market-kpis'
 import { registerAiLand } from './routes/ai-land'
+import { registerSalesTableAi } from './routes/sales-table-ai'
+import { registerLegacyImport } from './routes/legacy-import'
 
 const routes = new Map<string, Handler>()
 const route: RouteRegistrar = (method, path, handler) => {
@@ -25,6 +27,8 @@ registerPartners(route)
 registerMunicipalities(route)
 registerMarketKpis(route)
 registerAiLand(route)
+registerSalesTableAi(route)
+registerLegacyImport(route)
 
 const reply = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {

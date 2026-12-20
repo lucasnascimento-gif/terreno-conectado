@@ -127,6 +127,11 @@ export function MapSidebar({
           /* geometria inválida: usa a área oficial */
         }
       }
+      // Sem desenho próprio: usa a área lida do(s) KMZ anexado(s) à ficha
+      if (areaSqm == null && landAtts.length > 0) {
+        const fromKmz = landAtts.reduce((sum, a) => sum + (a.totalAreaSqm || 0), 0)
+        if (fromKmz > 0) areaSqm = fromKmz
+      }
       if (areaSqm == null && land.total_area) {
         const n =
           typeof land.total_area === 'string' ? parseFloat(land.total_area) : land.total_area
@@ -134,7 +139,11 @@ export function MapSidebar({
       }
 
       // Origem mostrada no card do terreno: anexo da ficha ou arquivo vinculado
-      const primaryOrigin = landAtts[0] ? landAtts[0].fileName : linkedFiles[0]?.name || null
+      const primaryOrigin = landAtts[0]
+        ? landAtts.length > 1
+          ? `${landAtts[0].fileName} e mais ${landAtts.length - 1}`
+          : landAtts[0].fileName
+        : linkedFiles[0]?.name || null
 
       out.push({
         key: `land:${land.id}`,
@@ -153,6 +162,8 @@ export function MapSidebar({
     // Demarcações originadas de anexos de ficha (KML/KMZ/GeoJSON)
     for (const att of attachments) {
       const land = landById.get(att.landId)
+      // O terreno já tem seu item na lista (com o KMZ como origem): não repete
+      if (land) continue
       const stage = land?.stage_id ? stageById[land.stage_id] : undefined
       const isExtKmz = /\.(kmz|kml)$/i.test(att.fileName)
       out.push({
@@ -276,7 +287,10 @@ export function MapSidebar({
               item.land && onNavigateToLand ? () => onNavigateToLand(item.land!) : undefined
             }
             onDelete={
-              item.feature && onDeleteFeature ? () => onDeleteFeature(item.feature!) : undefined
+              // Só quem edita pode excluir áreas (parceiro e consulta só veem)
+              canEdit && item.feature && onDeleteFeature
+                ? () => onDeleteFeature(item.feature!)
+                : undefined
             }
           >
             {item.kind === 'land' && item.land && (

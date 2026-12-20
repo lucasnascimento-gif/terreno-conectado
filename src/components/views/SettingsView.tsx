@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import type { Stage, ProductOptionsSetting } from '@/types/crm'
 import { stagesService, settingsService } from '@/services/crmService'
 import { useAuth } from '@/contexts/AuthContext'
+import { LegacyImportSection } from '@/components/settings/LegacyImportSection'
 import { useToast } from '@/hooks/use-toast'
 import {
   Settings,
@@ -73,7 +74,7 @@ export function SettingsView({
     } catch {
       /* ignore */
     }
-    return `${user?.name || 'Ricardo Martins'}\nTerreno Conectado — Conectamos potencial. Revelamos valor\ncontato@empresa.com.br`
+    return `${user?.name || user?.email || 'Usuário'}\nTerreno Conectado — Conectamos potencial. Revelamos valor\ncontato@empresa.com.br`
   })
 
   const [emailMaxAttachmentsMb, setEmailMaxAttachmentsMb] = useState<number>(() => {
@@ -236,6 +237,16 @@ export function SettingsView({
           Personalize as etapas do processo imobiliário, vocações de produtos e faixas de padrão.
         </p>
       </div>
+
+      {/* Importação do sistema antigo (só administrador) */}
+      {role === 'admin' && (
+        <LegacyImportSection
+          onImported={() => {
+            onRefreshStages()
+            onRefreshOptions()
+          }}
+        />
+      )}
 
       {/* SEÇÃO 1: GERENCIAMENTO DE ETAPAS DO KANBAN */}
       <Card className="border-slate-200 shadow-2xs bg-white">
@@ -527,7 +538,7 @@ export function SettingsView({
                 Nome de Exibição do Remetente
               </Label>
               <Input
-                placeholder="Ex: Ricardo Martins | Terreno Conectado"
+                placeholder="Ex: Seu Nome | Terreno Conectado"
                 value={emailSenderName}
                 onChange={(e) => setEmailSenderName(e.target.value)}
                 className="h-8 text-xs bg-slate-50 border-slate-200"

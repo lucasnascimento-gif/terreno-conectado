@@ -535,8 +535,6 @@ export function PartnerModal({
     )
   })
 
-  // Terrenos cobertos por etapa
-  const landsCoveredByStages = lands.filter((l) => selectedStageIds.includes(l.stage_id))
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>

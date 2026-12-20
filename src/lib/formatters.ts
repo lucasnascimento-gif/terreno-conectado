@@ -84,6 +84,10 @@ export function formatDateBr(dateString?: string | null): string {
   if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateString)) {
     return dateString
   }
+  // Data sem hora (aaaa-mm-dd): monta direto, sem fuso. Com new Date(), ela seria
+  // lida como meia-noite UTC e apareceria um dia antes no horário de Brasília.
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString)
+  if (ymd) return `${ymd[3]}/${ymd[2]}/${ymd[1]}`
   try {
     const d = new Date(dateString)
     if (isNaN(d.getTime())) return dateString

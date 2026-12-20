@@ -3,7 +3,6 @@ import type { PartnerRecord } from '@/types/crm'
 import { safeJsonParse } from '@/lib/formatters'
 import { MapPin } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
@@ -35,6 +34,7 @@ export const DEFAULT_PRODUCT_OPTIONS = [
   'MCMV Faixa 1',
   'MCMV Faixa 2',
   'MCMV Faixa 3',
+  'MCMV Faixa 4',
   'SBPE Econômico',
   'Médio Padrão',
   'Alto Padrão',

@@ -43,7 +43,7 @@ export function LandTasksTab({ landId, landCodeName, tasks, onRefresh }: LandTas
   const [dueTime, setDueTime] = useState('')
   const [taskType, setTaskType] = useState('retorno')
   const [priority, setPriority] = useState('média')
-  const [assignedTo, setAssignedTo] = useState(user?.name || 'Ricardo Martins')
+  const [assignedTo, setAssignedTo] = useState(user?.name || user?.email || 'Usuário')
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()

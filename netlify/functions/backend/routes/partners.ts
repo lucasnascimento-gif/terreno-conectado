@@ -703,7 +703,7 @@ export function registerPartners(route) {
     html +=
       '<p style="font-size: 14px; color: #475569; margin: 0 0 20px 0;">Apresentamos a seguir o resumo executivo e os dados consolidados do terreno <strong>' +
       landName +
-      '</strong> sob gestão da Soma Imóveis.</p>'
+      '</strong> sob gestão da Terreno Conectado.</p>'
 
     // Mensagem complementar opcional
     if (complementaryMessage) {

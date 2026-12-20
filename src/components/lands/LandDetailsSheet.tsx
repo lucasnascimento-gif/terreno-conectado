@@ -32,6 +32,7 @@ import { LandVisualizationTab } from './visualization/LandVisualizationTab'
 import { Wand2 } from 'lucide-react'
 import { LandAgendaSection } from '@/components/agenda/LandAgendaSection'
 import { useAuth } from '@/contexts/AuthContext'
+import { NearbyMarketSection } from './NearbyMarketSection'
 import { useToast } from '@/hooks/use-toast'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -218,7 +219,7 @@ export function LandDetailsSheet({
     if (!confirm(isArchived ? 'Deseja desarquivar este terreno?' : 'Deseja arquivar este terreno?'))
       return
     try {
-      await landsService.archive(land.id, user?.name || 'Ricardo Martins', !isArchived)
+      await landsService.archive(land.id, user?.name || user?.email || 'Usuário', !isArchived)
       toast({
         title: isArchived ? 'Terreno desarquivado' : 'Terreno arquivado com sucesso',
       })
@@ -398,7 +399,7 @@ export function LandDetailsSheet({
                   <span className="text-base font-bold text-slate-900">
                     {formatArea(land.total_area)}
                   </span>
-                  {land.usable_area && (
+                  {!!land.usable_area && (
                     <span className="text-[10px] text-slate-500 block mt-0.5">
                       Aprov.: {formatArea(land.usable_area)}
                     </span>
@@ -424,7 +425,7 @@ export function LandDetailsSheet({
                   <span className="text-base font-bold text-blue-700">
                     {land.sqm_price ? `${formatCurrency(land.sqm_price)}/m²` : '—'}
                   </span>
-                  {land.regional_sqm_price && (
+                  {!!land.regional_sqm_price && (
                     <span className="text-[10px] text-slate-500 block mt-0.5">
                       Região: {formatCurrency(land.regional_sqm_price)}/m²
                     </span>
@@ -443,6 +444,9 @@ export function LandDetailsSheet({
                   </span>
                 </div>
               </div>
+
+              {/* Preço de mercado da região: ticket e R$/m² por faixa ao redor (só equipe interna) */}
+              {!isPartner && <NearbyMarketSection land={land} />}
 
               {/* Seção de Comentário para Parceiro */}
               {isPartner && <PartnerQuickComment landId={land.id} onCommentAdded={loadExtras} />}
@@ -583,8 +587,8 @@ export function LandDetailsSheet({
                             </div>
                           ) : (
                             <p className="text-[11px] text-slate-400 italic pt-0.5">
-                              Dados documentais e de contato direto sob gestão exclusiva da SOMA
-                              Inteligência Imobiliária.
+                              Dados documentais e de contato direto sob gestão exclusiva da equipe
+                              Terreno Conectado.
                             </p>
                           )}
                           {owner.preferences && !isPartner && (
@@ -667,11 +671,9 @@ export function LandDetailsSheet({
                 )}
               </div>
 
-              {/* Agenda do terreno (Google Calendar do usuário conectado) */}
+              {/* Agenda do terreno (Google Agenda): só aparece se a agenda estiver ligada */}
               {!isPartner && (
-                <div className="p-4 bg-white border border-slate-200 rounded-xl">
-                  <LandAgendaSection land={{ id: land.id, code: land.code, name: land.name }} />
-                </div>
+                <LandAgendaSection land={{ id: land.id, code: land.code, name: land.name }} />
               )}
             </TabsContent>
 

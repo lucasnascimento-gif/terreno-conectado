@@ -204,3 +204,29 @@ export function totalAreaSqm(fc: FeatureCollection<Geometry>): number {
 }
 
 export { formatM2, formatMeters, formatHectares } from '@/lib/geoMeasure'
+
+/**
+ * Gera um arquivo .kmz (KML compactado, padrão do Google Earth) a partir das áreas.
+ * Usado quando o terreno é delimitado no mapa pelo cadastro: o arquivo vira anexo.
+ */
+export async function buildKmzFile(
+  fc: FeatureCollection<Geometry>,
+  baseName: string,
+): Promise<File> {
+  const kml = exportToKml(fc)
+  const zip = new JSZip()
+  zip.file('doc.kml', kml)
+  const blob = await zip.generateAsync({
+    type: 'blob',
+    mimeType: 'application/vnd.google-earth.kmz',
+    compression: 'DEFLATE',
+  })
+  const safe =
+    baseName
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9 _-]+/g, '')
+      .trim()
+      .replace(/\s+/g, '_') || 'terreno'
+  return new File([blob], `${safe}.kmz`, { type: 'application/vnd.google-earth.kmz' })
+}

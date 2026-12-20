@@ -667,7 +667,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                                 : 'Não informado'}
                             </span>
                           </div>
-                          {land?.sqm_price && land.sqm_price > 0 && (
+                          {!!land?.sqm_price && land.sqm_price > 0 && (
                             <div className="flex p-2.5 bg-slate-50/50">
                               <span className="w-1/3 text-slate-500 font-medium">Valor do m²</span>
                               <span className="w-2/3 font-semibold text-slate-900">
@@ -717,7 +717,7 @@ export const SendLandEmailModal: React.FC<SendLandEmailModalProps> = ({
                     </div>
 
                     <div className="bg-slate-50 p-3 border-t text-center text-[10px] text-slate-400">
-                      Terreno Conectado — by SOMA Inteligência Imobiliária
+                      Terreno Conectado — Inteligência Imobiliária
                     </div>
                   </div>
                 </div>

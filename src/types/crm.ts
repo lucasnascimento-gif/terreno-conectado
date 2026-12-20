@@ -1,4 +1,4 @@
-// Tipos principais do sistema Soma Imóveis - Gestão de Terrenos
+// Tipos principais do sistema Terreno Conectado - Gestão de Terrenos
 
 export type UserRole = 'admin' | 'gestor' | 'colaborador' | 'consulta' | 'parceiro'
 

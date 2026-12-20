@@ -60,10 +60,11 @@ export function LandAgendaSection({ land }: { land: { id: string; code: string; 
     loadEvents()
   }, [loadEvents])
 
-  if (isPartner) return null
+  // Sem a agenda Google ligada, a seção não aparece (não há como conectar por aqui)
+  if (isPartner || !connected) return null
 
   return (
-    <div className="space-y-3">
+    <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
           <CalendarCheck2 className="w-3.5 h-3.5 text-blue-600" />

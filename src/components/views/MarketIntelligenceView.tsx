@@ -58,6 +58,7 @@ import { DEVELOPMENT_CATEGORY_COLORS } from '@/lib/developmentCategoryColors'
 import { CategoryBadge } from '@/components/market/CategoryColorBadge'
 import { fetchMarketKpis, type DevelopmentKpis } from '@/services/marketKpiService'
 import { DevKpiCell } from '@/components/market/DevKpiCell'
+import { TicketByFaixaPanel } from '@/components/market/TicketByFaixaPanel'
 import { formatDeliveryDate } from '@/lib/formatters'
 
 interface MarketIntelligenceViewProps {
@@ -93,7 +94,7 @@ export function MarketIntelligenceView({
   // Permissões: role 'consulta' (Visualizador) só consulta; Parceiro não acessa
   const canEdit = user?.role !== 'consulta' && user?.role !== 'parceiro'
 
-  const [activeTab, setActiveTab] = useState<'developments' | 'analysis'>('developments')
+  const [activeTab, setActiveTab] = useState<'developments' | 'analysis' | 'faixas'>('developments')
   const [developments, setDevelopments] = useState<Development[]>([])
   const [salesTables, setSalesTables] = useState<DevelopmentSalesTable[]>([])
   const [loading, setLoading] = useState(true)
@@ -491,6 +492,19 @@ export function MarketIntelligenceView({
           />
           <span>Análise de Valor Médio por Região</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('faixas')}
+          className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors ${
+            activeTab === 'faixas'
+              ? 'bg-[#1C1C1C] text-white shadow-sm'
+              : 'text-brand-grafite hover:bg-brand-surface'
+          }`}
+        >
+          <Layers className={`w-4 h-4 ${activeTab === 'faixas' ? 'text-brand-terracota' : ''}`} />
+          <span>Ticket Médio por Faixa</span>
+        </button>
       </div>
 
       {/* Conteúdo Aba 1: Lista e Gestão de Empreendimentos */}
@@ -813,6 +827,11 @@ export function MarketIntelligenceView({
         />
       )}
 
+      {/* Conteúdo Aba 3: Ticket médio por cidade, região e faixa (1 a 4) */}
+      {activeTab === 'faixas' && (
+        <TicketByFaixaPanel developments={developments} salesTables={salesTables} />
+      )}
+
       {/* Modal de Importação Centrada na Planilha */}
       <SpreadsheetImportModal
         open={spreadsheetModalOpen}
@@ -852,6 +871,9 @@ export function MarketIntelligenceView({
           tables={tablesByDevId.get(selectedDevForTables.id) || []}
           onSaveNewVersion={handleSaveNewTableVersion}
           onDeleteVersion={handleDeleteTableVersion}
+          onTableUpdated={(t) =>
+            setSalesTables((prev) => prev.map((x) => (x.id === t.id ? { ...x, ...t } : x)))
+          }
           categories={defaultCategories}
           canEdit={canEdit}
         />

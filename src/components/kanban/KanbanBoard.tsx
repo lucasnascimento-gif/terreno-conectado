@@ -135,7 +135,7 @@ export function KanbanBoard({
       await landsService.update(
         landId,
         { stage_id: targetStageId },
-        user?.name || 'Ricardo Martins',
+        user?.name || user?.email || 'Usuário',
       )
       toast({
         title: 'Etapa atualizada com sucesso',

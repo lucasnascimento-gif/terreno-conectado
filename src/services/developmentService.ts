@@ -220,6 +220,21 @@ export const developmentSalesTablesService = {
   async delete(id: string): Promise<boolean> {
     return await pb.collection('development_sales_tables').delete(id)
   },
+
+  /** Guarda o arquivo original (PDF, Excel, print) numa versão da tabela */
+  async attachSourceFile(id: string, file: File): Promise<DevelopmentSalesTable> {
+    const form = new FormData()
+    form.append('source_file', file)
+    return await pb
+      .collection('development_sales_tables')
+      .update<DevelopmentSalesTable>(id, form)
+  },
+
+  /** Link temporário para abrir o arquivo original da versão */
+  getSourceFileUrl(table: DevelopmentSalesTable): string {
+    if (!table.source_file) return ''
+    return pb.files.getURL(table as never, table.source_file)
+  },
 }
 
 export const salesTablesService = developmentSalesTablesService

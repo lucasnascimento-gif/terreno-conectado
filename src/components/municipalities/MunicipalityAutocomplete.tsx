@@ -15,6 +15,8 @@ interface MunicipalityAutocompleteProps {
   onInputChange?: (value: string) => void
   placeholder?: string
   className?: string
+  /** Classes extras do campo de texto (ex.: altura igual aos outros campos do formulário) */
+  inputClassName?: string
   id?: string
 }
 
@@ -29,6 +31,7 @@ export function MunicipalityAutocomplete({
   onInputChange,
   placeholder,
   className,
+  inputClassName,
   id,
 }: MunicipalityAutocompleteProps) {
   const [suggestions, setSuggestions] = useState<MunicipalityRecord[]>([])
@@ -130,7 +133,10 @@ export function MunicipalityAutocomplete({
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         autoComplete="off"
-        className="h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs shadow-2xs outline-none transition-colors placeholder:text-slate-400 focus-visible:border-slate-400 focus-visible:ring-1 focus-visible:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-50"
+        className={cn(
+          "h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs shadow-2xs outline-none transition-colors placeholder:text-slate-400 focus-visible:border-slate-400 focus-visible:ring-1 focus-visible:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-50",
+          inputClassName,
+        )}
       />
       {loading && (
         <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 animate-spin pointer-events-none" />

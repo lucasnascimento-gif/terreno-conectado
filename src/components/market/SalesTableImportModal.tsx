@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react'
-import type { SalesUnitItem } from '@/types/market'
+import type { SalesTableSourceType, SalesUnitItem } from '@/types/market'
 import {
   parseCsvText,
   parseXlsxFile,
@@ -29,6 +29,8 @@ import { toast } from '@/hooks/use-toast'
 import { formatCurrency } from '@/lib/formatters'
 import { DEVELOPMENT_CATEGORY_COLORS } from '@/lib/developmentCategoryColors'
 import { CategoryDot, CategoryBadge } from '@/components/market/CategoryColorBadge'
+import { AI_SALES_TABLE_EXTENSIONS, readSalesTableWithAi } from '@/services/salesTableAiService'
+import { MCMV_FAIXA_PELO_PRECO } from '@/lib/faixas'
 
 interface SalesTableImportModalProps {
   open: boolean
@@ -36,7 +38,9 @@ interface SalesTableImportModalProps {
   onImportComplete: (
     units: SalesUnitItem[],
     fileName: string,
-    sourceType: 'import_csv' | 'import_excel',
+    sourceType: SalesTableSourceType,
+    referenceDate?: string,
+    sourceFile?: File,
   ) => void
   categories: string[]
 }
@@ -49,7 +53,12 @@ export function SalesTableImportModal({
 }: SalesTableImportModalProps) {
   const [step, setStep] = useState<'upload' | 'mapping' | 'preview'>('upload')
   const [fileName, setFileName] = useState('')
-  const [sourceType, setSourceType] = useState<'import_csv' | 'import_excel'>('import_csv')
+  const [sourceType, setSourceType] = useState<SalesTableSourceType>('import_csv')
+  // Leitura por IA (PDF/print): data da tabela e aviso devolvidos pela IA
+  const [aiReferenceDate, setAiReferenceDate] = useState('')
+  const [aiNote, setAiNote] = useState('')
+  // Arquivo escolhido: guardado como original da tabela ao salvar a versão
+  const [pickedFile, setPickedFile] = useState<File | null>(null)
   const [parsedSheet, setParsedSheet] = useState<RawParsedSheet | null>(null)
   const [mapping, setMapping] = useState<ColumnMapping>({
     category: -1,
@@ -87,12 +96,24 @@ export function SalesTableImportModal({
   const handleFileUpload = async (file: File) => {
     setLoading(true)
     setFileName(file.name)
-    const isXlsx = file.name.endsWith('.xlsx')
-    setSourceType(isXlsx ? 'import_excel' : 'import_csv')
+    setPickedFile(file)
+    setAiReferenceDate('')
+    setAiNote('')
+    const lower = file.name.toLowerCase()
+    const isXlsx = lower.endsWith('.xlsx')
+    const isAi = AI_SALES_TABLE_EXTENSIONS.test(lower)
+    setSourceType(
+      isAi ? (lower.endsWith('.pdf') ? 'import_pdf' : 'import_imagem') : isXlsx ? 'import_excel' : 'import_csv',
+    )
 
     try {
       let sheet: RawParsedSheet
-      if (isXlsx) {
+      if (isAi) {
+        const ai = await readSalesTableWithAi(file)
+        sheet = ai.sheet
+        setAiReferenceDate(ai.referenceDate)
+        setAiNote(ai.note)
+      } else if (isXlsx) {
         sheet = await parseXlsxFile(file)
       } else {
         const text = await file.text()
@@ -138,7 +159,13 @@ export function SalesTableImportModal({
   }
 
   const handleConfirmImport = () => {
-    onImportComplete(previewUnits, fileName, sourceType)
+    onImportComplete(
+      previewUnits,
+      fileName,
+      sourceType,
+      aiReferenceDate || undefined,
+      pickedFile || undefined,
+    )
     onOpenChange(false)
     handleReset()
     toast({
@@ -159,7 +186,7 @@ export function SalesTableImportModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileSpreadsheet className="w-5 h-5 text-indigo-600" />
-            Importar Tabela de Vendas (Excel / CSV)
+            Importar Tabela de Vendas (Excel, CSV, PDF ou print)
           </DialogTitle>
         </DialogHeader>
 
@@ -169,16 +196,17 @@ export function SalesTableImportModal({
             <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-8 text-center hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-colors">
               <Upload className="w-12 h-12 text-slate-400 mx-auto mb-3" />
               <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                Selecione ou arraste a planilha de vendas
+                Selecione a tabela de vendas
               </h3>
               <p className="text-xs text-slate-500 mt-1 mb-4 max-w-sm mx-auto">
-                Suporta planilhas Excel (<strong>.xlsx</strong>) e arquivos delimitados (
-                <strong>.csv</strong> com ponto e vírgula ou vírgula).
+                Planilha Excel (<strong>.xlsx</strong>) ou <strong>.csv</strong>, ou a tabela em{' '}
+                <strong>PDF</strong> ou <strong>print/foto</strong> (PNG, JPG): nesse caso a IA lê
+                a tabela e você confere tudo na prévia antes de salvar.
               </p>
               <label>
                 <input
                   type="file"
-                  accept=".csv,.xlsx"
+                  accept=".csv,.xlsx,.pdf,.png,.jpg,.jpeg,.webp"
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0]
@@ -192,7 +220,13 @@ export function SalesTableImportModal({
                   className="bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer"
                   asChild
                 >
-                  <span>{loading ? 'Lendo arquivo...' : 'Escolher Arquivo do Computador'}</span>
+                  <span>
+                    {loading
+                      ? AI_SALES_TABLE_EXTENSIONS.test(fileName)
+                        ? 'A IA está lendo a tabela… (até 1 minuto)'
+                        : 'Lendo arquivo...'
+                      : 'Escolher Arquivo do Computador'}
+                  </span>
                 </Button>
               </label>
             </div>
@@ -235,6 +269,9 @@ export function SalesTableImportModal({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={MCMV_FAIXA_PELO_PRECO} className="text-xs">
+                    {MCMV_FAIXA_PELO_PRECO}
+                  </SelectItem>
                   {categories.map((c) => (
                     <SelectItem key={c} value={c} className="text-xs">
                       <span className="flex items-center gap-2">
@@ -245,7 +282,19 @@ export function SalesTableImportModal({
                   ))}
                 </SelectContent>
               </Select>
+              <p className="text-[11px] text-slate-500">
+                &quot;{MCMV_FAIXA_PELO_PRECO}&quot; deixa a faixa ser estimada pelo preço e pelos
+                tetos MCMV do município no Ticket Médio por Faixa.
+              </p>
             </div>
+
+            {(aiReferenceDate || aiNote) && (
+              <div className="p-2.5 rounded-lg border border-indigo-200 bg-indigo-50 text-xs text-indigo-900 space-y-0.5">
+                <p className="font-semibold">Tabela lida pela IA: confira as linhas na prévia.</p>
+                {aiReferenceDate && <p>Data da tabela encontrada: {aiReferenceDate.split('-').reverse().join('/')}</p>}
+                {aiNote && <p>Aviso da leitura: {aiNote}</p>}
+              </div>
+            )}
 
             <p className="text-xs text-slate-600 dark:text-slate-400">
               Associe as colunas da sua planilha aos campos da tabela de vendas:

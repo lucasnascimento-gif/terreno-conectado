@@ -31,6 +31,7 @@ export const DEVELOPMENT_CATEGORY_COLORS: Record<string, DevelopmentCategoryColo
   'MCMV Faixa 1': { hex: '#2E7D32', label: 'MCMV Faixa 1' },
   'MCMV Faixa 2': { hex: '#1565C0', label: 'MCMV Faixa 2' },
   'MCMV Faixa 3': { hex: '#6A1B9A', label: 'MCMV Faixa 3' },
+  'MCMV Faixa 4': { hex: '#C2410C', label: 'MCMV Faixa 4' },
   'SBPE Econômico': { hex: '#B4552D', label: 'SBPE Econômico' },
   'Médio Padrão': { hex: '#00838F', label: 'Médio Padrão' },
   'Alto Padrão': { hex: '#B8860B', label: 'Alto Padrão' },

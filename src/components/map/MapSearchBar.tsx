@@ -1,23 +1,30 @@
-// Barra de busca por endereço/cidade/coordenadas (geocodificação Nominatim).
+// Barra de busca do mapa: CEP, endereço, bairro, cidade ou coordenadas.
+// Prioriza resultados no Brasil e perto da região que está na tela.
 // Tema claro Papel/Grafite/Terracota flutuante, coerente com o mapa.
-import { useState } from 'react'
-import { Search, Loader2, MapPin } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Search, Loader2, MapPin, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import { geocodeAddress } from '@/services/geoService'
+import { parseCoordinates, searchPlaces, type PlaceResult } from '@/services/geoService'
+
+export interface MapSearchPick {
+  lat: number
+  lng: number
+  label: string
+  zoom: number
+}
 
 interface MapSearchBarProps {
-  onResult: (lat: number, lng: number, label: string) => void
+  onResult: (pick: MapSearchPick) => void
+  onClear?: () => void
+  /** Região visível do mapa [oeste, sul, leste, norte] */
+  getViewbox?: () => [number, number, number, number] | undefined
+  /** Busca feita automaticamente ao abrir (ex.: endereço já digitado no cadastro) */
+  initialQuery?: string
 }
 
-interface GeoResult {
-  display_name: string
-  lat: number
-  lon: number
-}
-
-export function MapSearchBar({ onResult }: MapSearchBarProps) {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<GeoResult[]>([])
+export function MapSearchBar({ onResult, onClear, getViewbox, initialQuery }: MapSearchBarProps) {
+  const [query, setQuery] = useState(initialQuery ?? '')
+  const [results, setResults] = useState<PlaceResult[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [showResults, setShowResults] = useState(false)
   const [error, setError] = useState('')
@@ -25,27 +32,24 @@ export function MapSearchBar({ onResult }: MapSearchBarProps) {
   const handleSearch = async () => {
     const q = query.trim()
     if (!q) return
+    setError('')
 
-    // Coordenadas diretas: "lat, lng" ou "lat lng"
-    const coordMatch = q.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/)
-    if (coordMatch) {
-      const lat = parseFloat(coordMatch[1])
-      const lng = parseFloat(coordMatch[2])
-      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
-        onResult(lat, lng, `${lat}, ${lng}`)
-        setShowResults(false)
-        return
-      }
+    const coords = parseCoordinates(q)
+    if (coords) {
+      onResult({ ...coords, label: `${coords.lat}, ${coords.lng}`, zoom: 18 })
+      setShowResults(false)
+      return
     }
 
     setIsLoading(true)
-    setError('')
     try {
-      const found = await geocodeAddress(q)
+      const found = await searchPlaces(q, { viewbox: getViewbox?.() })
       setResults(found)
       setShowResults(true)
       if (found.length === 0) {
-        setError('Nenhum resultado encontrado para esta busca.')
+        setError('Nada encontrado. Tente o CEP, "rua, cidade" ou as coordenadas.')
+      } else if (found.length === 1) {
+        handlePick(found[0])
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha na busca de endereço.')
@@ -54,9 +58,27 @@ export function MapSearchBar({ onResult }: MapSearchBarProps) {
     }
   }
 
-  const handlePick = (r: GeoResult) => {
-    onResult(r.lat, r.lon, r.display_name)
+  // Busca inicial (uma vez), com um pequeno atraso para o mapa terminar de abrir
+  const didInitialSearch = useRef(false)
+  useEffect(() => {
+    if (didInitialSearch.current || !initialQuery?.trim()) return
+    didInitialSearch.current = true
+    const t = setTimeout(() => void handleSearch(), 400)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuery])
+
+  const handlePick = (r: PlaceResult) => {
+    onResult({ lat: r.lat, lng: r.lon, label: r.label, zoom: r.zoom })
     setShowResults(false)
+  }
+
+  const handleClear = () => {
+    setQuery('')
+    setResults([])
+    setShowResults(false)
+    setError('')
+    onClear?.()
   }
 
   return (
@@ -67,22 +89,32 @@ export function MapSearchBar({ onResult }: MapSearchBarProps) {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-            placeholder="Buscar endereço, cidade ou lat, lng…"
-            className="h-9 text-sm pl-9 bg-white border-brand-line text-brand-grafite placeholder:text-brand-grafite-muted/60 focus-visible:ring-brand-terracota"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void handleSearch()
+              if (e.key === 'Escape') setShowResults(false)
+            }}
+            onFocus={() => results.length > 0 && setShowResults(true)}
+            placeholder="CEP, endereço, bairro, cidade ou lat, lng…"
+            className="h-9 text-sm pl-9 pr-8 bg-white border-brand-line text-brand-grafite placeholder:text-brand-grafite-muted/60 focus-visible:ring-brand-terracota"
           />
+          {query && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full hover:bg-brand-papel flex items-center justify-center text-brand-grafite-muted"
+              title="Limpar busca"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
         <button
-          onClick={handleSearch}
+          onClick={() => void handleSearch()}
           disabled={isLoading}
           className="h-9 px-3 rounded-lg bg-brand-terracota hover:bg-brand-terracota-hover text-white flex items-center justify-center transition-colors disabled:opacity-60 shadow-xs"
           title="Buscar"
         >
-          {isLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Search className="w-4 h-4" />
-          )}
+          {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
         </button>
       </div>
 
@@ -92,16 +124,25 @@ export function MapSearchBar({ onResult }: MapSearchBarProps) {
         </div>
       )}
 
-      {showResults && results.length > 0 && (
-        <div className="mt-1 bg-brand-papel-light rounded-xl shadow-xl border border-brand-line max-h-64 overflow-y-auto">
+      {showResults && results.length > 1 && (
+        <div className="mt-1 bg-brand-papel-light rounded-xl shadow-xl border border-brand-line max-h-72 overflow-y-auto">
           {results.map((r, i) => (
             <button
-              key={i}
+              key={`${r.lat},${r.lon},${i}`}
               onClick={() => handlePick(r)}
               className="w-full text-left px-3 py-2.5 hover:bg-brand-papel border-b border-brand-line last:border-0 flex items-start gap-2 transition-colors"
             >
               <MapPin className="w-4 h-4 text-brand-terracota mt-0.5 shrink-0" />
-              <span className="text-xs text-brand-grafite leading-snug">{r.display_name}</span>
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold text-brand-grafite truncate">
+                  {r.label}
+                </span>
+                {r.detail && (
+                  <span className="block text-[11px] text-brand-grafite-muted leading-snug">
+                    {r.detail}
+                  </span>
+                )}
+              </span>
             </button>
           ))}
         </div>

@@ -3,11 +3,11 @@
 // A gravação do terreno é feita pelo próprio app (mesmas regras do formulário).
 import { PbRecord, env, type RequestEvent, type RouteRegistrar } from '../compat'
 
-const DEFAULT_MODEL = 'claude-haiku-5-5'
+export const DEFAULT_MODEL = 'claude-haiku-5-5'
 const STAFF_WRITERS = ['admin', 'gestor', 'colaborador']
 
 const SYSTEM_PROMPT = [
-  'Você é o assistente de cadastro de terrenos do CRM Soma Imóveis.',
+  'Você é o assistente de cadastro de terrenos do CRM da imobiliária Terreno Conectado.',
   'Converse naturalmente com o usuário (em português do Brasil), entenda dados de um',
   'terreno informados em qualquer ordem, em várias mensagens e em documentos anexados.',
   '',
@@ -48,7 +48,7 @@ type ClaudeContent =
       | { type: 'document' | 'image'; source: { type: 'base64'; media_type: string; data: string } }
     >
 
-async function callClaude(
+export async function callClaude(
   body: Record<string, unknown>,
 ): Promise<{ ok: true; text: string } | { ok: false; status: number }> {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -73,7 +73,7 @@ async function callClaude(
   return { ok: true, text }
 }
 
-function guard(e: RequestEvent, what: string) {
+export function guard(e: RequestEvent, what: string) {
   const role = e.auth?.getString('role') || ''
   if (STAFF_WRITERS.indexOf(role) === -1) {
     return e.json(403, { error: `Somente a equipe interna pode ${what}.` })

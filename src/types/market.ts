@@ -26,7 +26,12 @@ export interface Development {
   tables_count?: number
 }
 
-export type SalesTableSourceType = 'manual' | 'import_csv' | 'import_excel'
+export type SalesTableSourceType =
+  | 'manual'
+  | 'import_csv'
+  | 'import_excel'
+  | 'import_pdf'
+  | 'import_imagem'
 
 export type UnitStatus = 'disponivel' | 'vendida' | 'reservada' | 'outros'
 
@@ -50,6 +55,8 @@ export interface DevelopmentSalesTable {
   reference_date: string // YYYY-MM-DD
   source_type: SalesTableSourceType
   source_file_name?: string
+  /** Arquivo original guardado (PDF, Excel ou print) */
+  source_file?: string
   units_count: number
   units_data: SalesUnitItem[]
   notes?: string

@@ -306,7 +306,7 @@ export function AppSidebar({
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-white truncate leading-tight">
-                  {user?.name || 'Ricardo Martins'}
+                  {user?.name || user?.email || 'Usuário'}
                 </p>
                 <div className="flex items-center gap-1 text-[10px] text-neutral-400 font-medium">
                   <UserCheck className="w-2.5 h-2.5 text-brand-terracota" />

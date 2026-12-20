@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog'
 import { formatM2, formatHectares, formatMeters, type GeoMeasurement } from '@/lib/geoMeasure'
 import type { Land } from '@/types/crm'
+import { AREA_COLORS, DEFAULT_AREA_COLOR } from './basemaps'
 
 interface MeasurePanelProps {
   measurement: GeoMeasurement
@@ -138,8 +139,10 @@ interface SaveFeatureDialogProps {
   open: boolean
   lands: Land[]
   saving: boolean
+  /** Resumo da medida mostrado no topo (ex.: "1.234 m² · 150 m de perímetro") */
+  summary?: string
   onClose: () => void
-  onSave: (landId: string, label: string) => void
+  onSave: (landId: string, label: string, extra: { color: string; description: string }) => void
 }
 
 // Diálogo para salvar o desenho como área delimitada de um terreno existente
@@ -147,17 +150,25 @@ export function SaveFeatureDialog({
   open,
   lands,
   saving,
+  summary,
   onClose,
   onSave,
 }: SaveFeatureDialogProps) {
   const [landId, setLandId] = useState('')
   const [label, setLabel] = useState('')
+  const [description, setDescription] = useState('')
+  const [color, setColor] = useState(DEFAULT_AREA_COLOR)
 
   const submit = () => {
     if (!landId) return
-    onSave(landId, label.trim() || 'Área delimitada')
+    onSave(landId, label.trim() || 'Área delimitada', {
+      color,
+      description: description.trim(),
+    })
     setLandId('')
     setLabel('')
+    setDescription('')
+    setColor(DEFAULT_AREA_COLOR)
   }
 
   return (
@@ -167,18 +178,27 @@ export function SaveFeatureDialog({
         if (!o) onClose()
       }}
     >
-      <DialogContent className="sm:max-w-md bg-brand-papel-light border-brand-line text-brand-grafite">
+      <DialogContent
+        // Encostada à direita do mapa: não cobre o painel lateral nem a área desenhada
+        overlayClassName="z-[1300] bg-black/15"
+        className="sm:max-w-sm sm:left-auto sm:right-4 sm:translate-x-0 sm:top-[calc(50%+28px)] sm:max-h-[calc(100vh-140px)] bg-brand-papel-light border-brand-line text-brand-grafite z-[1310] shadow-2xl"
+      >
         <DialogHeader>
           <DialogTitle className="text-brand-grafite">Salvar área delimitada</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
+          {summary && (
+            <div className="rounded-lg bg-white/70 border border-brand-line px-3 py-2 text-xs font-semibold text-brand-grafite">
+              {summary}
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label className="text-brand-grafite">Vincular ao terreno</Label>
             <Select value={landId} onValueChange={setLandId}>
               <SelectTrigger className="bg-white border-brand-line text-brand-grafite">
                 <SelectValue placeholder="Selecione o terreno…" />
               </SelectTrigger>
-              <SelectContent className="bg-brand-papel-light border-brand-line text-brand-grafite">
+              <SelectContent className="z-[1320] bg-brand-papel-light border-brand-line text-brand-grafite">
                 {lands.map((l) => (
                   <SelectItem key={l.id} value={l.id}>
                     {l.code} — {l.name}
@@ -195,6 +215,36 @@ export function SaveFeatureDialog({
               placeholder="Ex.: Área delimitada 1"
               className="bg-white border-brand-line text-brand-grafite"
             />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-brand-grafite">Observação (opcional)</Label>
+            <Input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Ex.: perímetro conferido em visita"
+              className="bg-white border-brand-line text-brand-grafite"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-brand-grafite">Cor da área no mapa</Label>
+            <div className="flex flex-wrap gap-2">
+              {AREA_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setColor(c)}
+                  className={
+                    'w-7 h-7 rounded-full border-2 transition-transform ' +
+                    (color === c
+                      ? 'border-brand-grafite scale-110 shadow'
+                      : 'border-brand-line hover:scale-105')
+                  }
+                  style={{ backgroundColor: c }}
+                  title={c}
+                  aria-label={`Cor ${c}`}
+                />
+              ))}
+            </div>
           </div>
           <p className="text-xs text-brand-grafite-muted">
             A área oficial da matrícula não é alterada — o desenho fica registrado como área

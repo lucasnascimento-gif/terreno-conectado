@@ -38,6 +38,8 @@ interface LandDocumentsTabProps {
 
 const DOCUMENT_CATEGORIES = [
   'Matrícula',
+  'Ficha Técnica',
+  'KMZ do Terreno',
   'Escritura',
   'Documentos do Proprietário',
   'Levantamento Topográfico',
@@ -98,7 +100,7 @@ export function LandDocumentsTab({
       formData.append('category', category)
       formData.append('notes', notes.trim())
       formData.append('is_pending', String(isPending))
-      formData.append('uploaded_by_name', user?.name || 'Ricardo Martins')
+      formData.append('uploaded_by_name', user?.name || user?.email || 'Usuário')
       if (user?.id) {
         formData.append('uploaded_by_id', user.id)
       }
@@ -106,7 +108,7 @@ export function LandDocumentsTab({
         formData.append('file', file)
       }
 
-      await documentsService.create(formData, user?.name || 'Ricardo Martins', landName)
+      await documentsService.create(formData, user?.name || user?.email || 'Usuário', landName)
       notifyLandDocumentsChanged(landId)
       toast({
         title: 'Documento salvo',
@@ -133,7 +135,7 @@ export function LandDocumentsTab({
   const handleDelete = async (doc: LandDocument) => {
     if (!confirm(`Deseja realmente excluir o documento "${doc.title}"?`)) return
     try {
-      await documentsService.delete(doc.id, landId, doc.title, user?.name || 'Ricardo Martins')
+      await documentsService.delete(doc.id, landId, doc.title, user?.name || user?.email || 'Usuário')
       notifyLandDocumentsChanged(landId)
       toast({ title: 'Documento excluído' })
       await onRefresh()

@@ -153,8 +153,8 @@ export function DashboardView({
             Dashboard Gerencial da Carteira
           </h2>
           <p className="text-xs text-brand-grafite-muted mt-0.5">
-            Métricas consolidadas, áreas totais e evolução do pipeline de terrenos da SOMA
-            Inteligência Imobiliária.
+            Métricas consolidadas, áreas totais e evolução do pipeline de terrenos da Terreno
+            Conectado.
           </p>
         </div>
         <Button

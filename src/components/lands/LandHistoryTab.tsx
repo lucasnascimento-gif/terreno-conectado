@@ -26,7 +26,7 @@ export function LandHistoryTab({ landId, history, onRefresh }: LandHistoryTabPro
 
     setLoading(true)
     try {
-      await historyService.addNote(landId, comment.trim(), user?.name || 'Ricardo Martins')
+      await historyService.addNote(landId, comment.trim(), user?.name || user?.email || 'Usuário')
       toast({ title: 'Anotação registrada no histórico' })
       setComment('')
       await onRefresh()

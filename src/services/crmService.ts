@@ -14,29 +14,52 @@ import type {
 import { safeJsonParse } from '@/lib/formatters'
 import { supabase } from '@/lib/supabase'
 
-// CPF/CNPJ dos proprietários ficam em land_private (parceiro não lê).
-// Para a equipe, devolve os documentos para dentro de owners_data.
+// Dados sensíveis dos proprietários (CPF/CNPJ, telefone, WhatsApp, e-mail,
+// endereço, % de participação, observações e preferências) ficam em
+// land_private, que parceiro não lê. Para a equipe, voltam para owners_data.
+// owners_private vem da migração 20261220000700; antes dela, só owners_documents.
 async function mergeOwnerDocuments(lands: Land[]): Promise<Land[]> {
   const ids = lands.map((l) => l.id).filter(Boolean)
   if (ids.length === 0) return lands
   const docsByLand: Record<string, unknown[]> = {}
+  const privByLand: Record<string, unknown[]> = {}
+  let withPrivate = true
   for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await supabase
-      .from('land_private')
-      .select('land_id, owners_documents')
-      .in('land_id', ids.slice(i, i + 200))
-    for (const row of data || []) {
+    const chunk = ids.slice(i, i + 200)
+    let rows: { land_id: string; owners_documents?: unknown; owners_private?: unknown }[] = []
+    if (withPrivate) {
+      const res = await supabase
+        .from('land_private')
+        .select('land_id, owners_documents, owners_private')
+        .in('land_id', chunk)
+      if (res.error) withPrivate = false // banco ainda sem a coluna nova
+      else rows = res.data || []
+    }
+    if (!withPrivate) {
+      const res = await supabase
+        .from('land_private')
+        .select('land_id, owners_documents')
+        .in('land_id', chunk)
+      rows = res.data || []
+    }
+    for (const row of rows) {
       if (Array.isArray(row.owners_documents)) docsByLand[row.land_id] = row.owners_documents
+      if (Array.isArray(row.owners_private)) privByLand[row.land_id] = row.owners_private
     }
   }
   for (const land of lands) {
     const docs = docsByLand[land.id]
-    if (!docs) continue
+    const privs = privByLand[land.id]
+    if (!docs && !privs) continue
     const owners = safeJsonParse<Record<string, unknown>[]>(land.owners_data, [])
     if (!Array.isArray(owners)) continue
     ;(land as { owners_data: unknown }).owners_data = owners.map((o, idx) => {
-      const doc = docs[idx]
-      return doc && typeof doc === 'string' ? { ...o, document_id: doc } : o
+      let merged = o
+      const priv = privs?.[idx]
+      if (priv && typeof priv === 'object') merged = { ...merged, ...(priv as object) }
+      const doc = docs?.[idx]
+      if (!merged.document_id && doc && typeof doc === 'string') merged = { ...merged, document_id: doc }
+      return merged
     })
   }
   return lands

@@ -7,13 +7,12 @@ import { useAuth } from '@/contexts/AuthContext'
 import type { Land, Stage } from '@/types/crm'
 import type { GeoFeatureRecord, GeoFileRecord, PendingMapGeometry } from '@/types/geo'
 import type { GeoMeasurement } from '@/lib/geoMeasure'
-import { measureFeature } from '@/lib/geoMeasure'
+import { formatM2, formatMeters, measureFeature } from '@/lib/geoMeasure'
 import { exportToKml } from '@/services/geoImportExport'
 import { cn } from '@/lib/utils'
 import {
   Upload,
   X,
-  Layers,
   FolderOpen,
   Maximize2,
   Minimize2,
@@ -23,7 +22,13 @@ import {
 } from 'lucide-react'
 import { MapSidebar } from './MapSidebar'
 import { addImportedFeature } from './geoLayers'
-import { MapSearchBar } from './MapSearchBar'
+import { MapSearchBar, type MapSearchPick } from './MapSearchBar'
+import { BaseMapPicker } from './BaseMapPicker'
+import { BASE_MAPS, createBaseMapLayers, type BaseMapId } from './basemaps'
+import { useClickDemarcation, type ClickDemarcationResult } from './useClickDemarcation'
+import { DemarcationBar, DemarcationHint } from './DemarcationBar'
+import { PointLandsPanel, type PointLandEntry } from './PointLandsPanel'
+import { booleanPointInPolygon } from '@turf/turf'
 import { duplicateLayer, type DrawLayerInfo } from './geoLayerUtils'
 import { useGeoman } from './useGeoman'
 import { SaveFeatureDialog } from './MeasurePanel'
@@ -119,7 +124,7 @@ export function MapView({
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const [mapReady, setMapReady] = useState(false)
-  const [baseLayer, setBaseLayer] = useState<'satellite' | 'streets'>('satellite')
+  const [baseLayer, setBaseLayer] = useState<BaseMapId>('satellite')
   const [fullscreen, setFullscreen] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(
     () => typeof window === 'undefined' || window.innerWidth >= 768,
@@ -262,28 +267,21 @@ export function MapView({
     }
   }, [mapReady])
 
-  // ---- Troca de camada base (satélite ESRI / ruas OSM) ----
+  // ---- Troca do fundo do mapa (satélite, satélite com ruas, escuro, ruas) ----
   useEffect(() => {
     const map = mapRef.current as any
     if (!map || !mapReady) return
     void import('leaflet').then((Lmod) => {
       const Lm = ((Lmod as any).default ?? Lmod) as typeof L
       map._baseLayers = map._baseLayers || {}
-      const cache = map._baseLayers
-      if (!cache.satellite) {
-        cache.satellite = Lm.tileLayer(
-          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-          { maxZoom: 19, maxNativeZoom: 19, attribution: 'Esri, Maxar, Earthstar Geographics' },
-        )
-        cache.streets = Lm.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19,
-          attribution: '© OpenStreetMap contributors',
-        })
-      }
+      const cache = map._baseLayers as Record<string, L.TileLayer[]>
+      if (!cache[baseLayer]) cache[baseLayer] = createBaseMapLayers(Lm, baseLayer)
       map.eachLayer((l: any) => {
         if (l instanceof Lm.TileLayer) map.removeLayer(l)
       })
-      cache[baseLayer].addTo(map)
+      // Na ordem: imagem primeiro, rótulos por cima
+      for (const layer of cache[baseLayer]) layer.addTo(map)
+      map.getContainer().classList.toggle('map-dark-base', baseLayer === 'dark')
     })
   }, [baseLayer, mapReady])
 
@@ -521,7 +519,10 @@ export function MapView({
   }
 
   // ---- Salvar desenho como área delimitada de um terreno ----
-  const [saveDialog, setSaveDialog] = useState<{ open: boolean; info: DrawLayerInfo | null }>({
+  const [saveDialog, setSaveDialog] = useState<{
+    open: boolean
+    info: { feature: Feature<Geometry>; measurement: GeoMeasurement } | null
+  }>({
     open: false,
     info: null,
   })
@@ -535,7 +536,11 @@ export function MapView({
     return 'Point'
   }
 
-  const handleSaveAsFeature = async (landId: string, label: string) => {
+  const handleSaveAsFeature = async (
+    landId: string,
+    label: string,
+    extra: { color: string; description: string },
+  ) => {
     const info = saveDialog.info
     if (!info || !landId) return
     try {
@@ -548,7 +553,8 @@ export function MapView({
         area_sqm: info.measurement.area_sqm || null,
         perimeter_m: info.measurement.perimeter_m || info.measurement.line_length_m || null,
         source: 'draw',
-        properties: { segments: info.measurement.segments },
+        notes: extra.description || undefined,
+        properties: { segments: info.measurement.segments, color: extra.color },
       })
       setSaveDialog({ open: false, info: null })
       void reloadGeo()
@@ -559,6 +565,146 @@ export function MapView({
       setSavingFeature(false)
     }
   }
+
+  // ---- Demarcação por cliques: ao concluir, abre o diálogo de salvar ----
+  const handleDemarcationDone = useCallback((result: ClickDemarcationResult) => {
+    setSaveDialog({ open: true, info: result })
+  }, [])
+  const demarcation = useClickDemarcation(mapReady ? mapRef.current : null, L, handleDemarcationDone)
+
+  // Mantém a área recém-demarcada visível enquanto a janela de salvar está aberta
+  useEffect(() => {
+    const map = mapRef.current
+    const info = saveDialog.info
+    if (!map || !saveDialog.open || !info || 'layer' in info) return
+    const preview = L.geoJSON(info.feature, {
+      style: {
+        color: '#FACC15',
+        weight: 3,
+        dashArray: '6 6',
+        fillColor: '#FACC15',
+        fillOpacity: 0.3,
+      },
+      interactive: false,
+    }).addTo(map)
+    return () => {
+      preview.remove()
+    }
+  }, [saveDialog])
+
+  // ---- Busca: centraliza no resultado com zoom adequado e marca com um pino ----
+  const searchPinRef = useRef<L.Marker | null>(null)
+  const clearSearchPin = useCallback(() => {
+    searchPinRef.current?.remove()
+    searchPinRef.current = null
+  }, [])
+  const handleSearchPick = useCallback(
+    (pick: MapSearchPick) => {
+      const map = mapRef.current
+      if (!map) return
+      clearSearchPin()
+      const icon = L.divIcon({
+        className: 'map-search-pin',
+        html: '<span class="map-search-pin__dot"></span>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 22],
+      })
+      searchPinRef.current = L.marker([pick.lat, pick.lng], { icon, keyboard: false })
+        .bindTooltip(escapeHtml(pick.label), { direction: 'top', offset: [0, -20] })
+        .addTo(map)
+      map.flyTo([pick.lat, pick.lng], pick.zoom, { duration: 0.8 })
+    },
+    [clearSearchPin],
+  )
+  useEffect(() => clearSearchPin, [clearSearchPin])
+
+  // ---- Clique num ponto: lista todos os terrenos cujas áreas cobrem o ponto ----
+  const [pointLands, setPointLands] = useState<PointLandEntry[] | null>(null)
+  const pointLookupRef = useRef<(lat: number, lng: number) => PointLandEntry[]>(() => [])
+  pointLookupRef.current = (lat, lng) => {
+    const pt: [number, number] = [lng, lat]
+    const byLand = new Map<string, PointLandEntry>()
+    const add = (land: Land | undefined, areaLabel?: string) => {
+      if (!land) return
+      const entry = byLand.get(land.id) || { land, areaLabels: [] }
+      if (areaLabel && !entry.areaLabels.includes(areaLabel)) entry.areaLabels.push(areaLabel)
+      byLand.set(land.id, entry)
+    }
+    const covers = (geom: Geometry | null) =>
+      !!geom &&
+      (geom.type === 'Polygon' || geom.type === 'MultiPolygon') &&
+      booleanPointInPolygon(pt, geom)
+    for (const land of lands) {
+      try {
+        if (covers(parseLandGeometry(land))) add(land, 'Área da ficha')
+      } catch {
+        /* geometria inválida: ignora */
+      }
+    }
+    for (const f of features) {
+      if (!f.land_id) continue
+      try {
+        if (covers(safeParse(f.geometry))) add(landById.get(f.land_id), f.label || 'Área delimitada')
+      } catch {
+        /* geometria inválida: ignora */
+      }
+    }
+    // KMZ/KML anexados à ficha do terreno
+    for (const att of attachments) {
+      const land = landById.get(att.landId)
+      if (!land) continue
+      for (const feat of att.features) {
+        try {
+          if (covers(feat.geometry)) add(land, att.fileName)
+        } catch {
+          /* geometria inválida: ignora */
+        }
+      }
+    }
+    return [...byLand.values()].sort(
+      (a, b) => new Date(b.land.created).getTime() - new Date(a.land.created).getTime(),
+    )
+  }
+  useEffect(() => {
+    const map = mapRef.current as any
+    if (!map || !mapReady || demarcation.active) return
+    // Escuta no próprio container: as camadas das áreas não repassam o clique ao mapa
+    const container = map.getContainer() as HTMLElement
+    let down: { x: number; y: number } | null = null
+    const onDown = (e: MouseEvent) => {
+      down = { x: e.clientX, y: e.clientY }
+    }
+    const onClick = (e: MouseEvent) => {
+      if (map.pm?.globalDrawModeEnabled?.() || map.pm?.globalEditModeEnabled?.()) return
+      const target = e.target as HTMLElement | null
+      if (target?.closest('.leaflet-control, .leaflet-popup, .leaflet-marker-icon')) return
+      // Ignora o "clique" que encerra um arraste do mapa
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return
+      const latlng = map.mouseEventToLatLng(e)
+      const found = pointLookupRef.current(latlng.lat, latlng.lng)
+      // Um terreno: vai direto ao card. Dois ou mais: mostra a lista para escolher.
+      setTimeout(() => {
+        if (found.length >= 2) {
+          map.closePopup()
+          setPointLands(found)
+        } else if (found.length === 1) {
+          map.closePopup()
+          setPointLands(null)
+          const land = found[0].land
+          if (onNavigateToLandRef.current) onNavigateToLandRef.current(land)
+          else onSelectLandRef.current(land)
+        } else {
+          setPointLands(null)
+        }
+      }, 0)
+    }
+    container.addEventListener('mousedown', onDown)
+    container.addEventListener('click', onClick)
+    return () => {
+      container.removeEventListener('mousedown', onDown)
+      container.removeEventListener('click', onClick)
+    }
+  }, [mapReady, demarcation.active])
 
   // ---- Importar arquivo (KML/KMZ/GeoJSON) ----
   const handleFileImport = async (file: File) => {
@@ -676,7 +822,9 @@ export function MapView({
         const group = Lm.layerGroup()
         const linkedLand = f.land_id ? landById.get(f.land_id) : undefined
         const linkedStage = linkedLand?.stage_id ? stageById[linkedLand.stage_id] : undefined
-        const featColor = linkedStage?.color || '#10b981'
+        const props = parseFeatureProps(f)
+        const featColor =
+          (typeof props.color === 'string' && props.color) || linkedStage?.color || '#10b981'
         addImportedFeature(
           map,
           { type: 'Feature', properties: {}, geometry: geom },
@@ -1462,7 +1610,7 @@ export function MapView({
             Terreno Conectado
           </span>
           <span className="px-2 py-0.5 rounded-full bg-brand-terracota/12 border border-brand-terracota/40 text-brand-terracota text-[10px] font-semibold whitespace-nowrap">
-            Satélite HD
+            {BASE_MAPS.find((b) => b.id === baseLayer)?.name ?? 'Satélite HD'}
           </span>
         </div>
 
@@ -1492,25 +1640,38 @@ export function MapView({
             )}
             <span className="whitespace-nowrap">{importing ? 'Subindo…' : 'Subir KMZ'}</span>
           </label>
+          {demarcation.active ? (
+            <DemarcationBar
+              pointsCount={demarcation.points.length}
+              lineLength={demarcation.lineLength}
+              measurement={demarcation.measurement}
+              onFinish={demarcation.finish}
+              onUndo={demarcation.undo}
+              onCancel={demarcation.cancel}
+            />
+          ) : (
           <button
             onClick={() => {
               const map = mapRef.current as any
-              if (map?.pm && canDraw) {
-                map.pm.enableDraw('Polygon', { pathOptions: { color: '#B4552D' } })
-              }
+              if (!map || !canDraw) return
+              map.pm?.disableDraw?.()
+              map.closePopup()
+              setPointLands(null)
+              demarcation.start()
             }}
             disabled={!canDraw}
             className={cn(
               'h-8 px-3 rounded-lg bg-white/70 border border-brand-line hover:bg-brand-papel text-brand-grafite text-xs font-semibold flex items-center gap-1.5 transition-colors',
               !canDraw && 'opacity-50 cursor-not-allowed',
             )}
-            title="Desenhar nova área no mapa (também pela toolbar à esquerda)"
+            title="Clique ponto a ponto no contorno do terreno para demarcar a área"
           >
             <span className="w-4 h-4 rounded-full bg-brand-terracota text-white flex items-center justify-center shrink-0">
               <Plus className="w-3 h-3" strokeWidth={3} />
             </span>
             <span className="whitespace-nowrap">Marcar Nova Área</span>
           </button>
+          )}
           {!canDraw && (
             <span className="hidden lg:inline-flex h-8 px-2 rounded-lg bg-brand-papel border border-brand-line text-brand-grafite-muted text-[10px] items-center whitespace-nowrap">
               Visualizador: somente consulta
@@ -1539,15 +1700,7 @@ export function MapView({
           />
 
           <div className="flex items-center h-10 p-1 rounded-xl bg-brand-papel-light/95 backdrop-blur border border-brand-line shadow-md">
-            <button
-              onClick={() => setBaseLayer(baseLayer === 'satellite' ? 'streets' : 'satellite')}
-              className="h-8 px-3 rounded-lg bg-white/70 border border-brand-line hover:bg-brand-papel text-brand-grafite text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap"
-              title="Alternar entre satélite e ruas"
-            >
-              <Layers className="w-4 h-4 text-brand-terracota" />
-              <span className="hidden sm:inline">Camadas de Satélite</span>
-              <span className="sm:hidden">{baseLayer === 'satellite' ? 'Satélite' : 'Ruas'}</span>
-            </button>
+            <BaseMapPicker value={baseLayer} onChange={setBaseLayer} />
           </div>
           <div className="flex items-center h-10 p-1 rounded-xl bg-brand-papel-light/95 backdrop-blur border border-brand-line shadow-md">
             <button
@@ -1576,9 +1729,11 @@ export function MapView({
       {/* ---- Busca de endereço (reposicionada via CSS .map-search-wrap) ---- */}
       <div className="pointer-events-auto">
         <MapSearchBar
-          onResult={(lat, lng) => {
-            const map = mapRef.current
-            if (map) map.setView([lat, lng], 15)
+          onResult={handleSearchPick}
+          onClear={clearSearchPin}
+          getViewbox={() => {
+            const b = mapRef.current?.getBounds()
+            return b ? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] : undefined
           }}
         />
       </div>
@@ -1592,7 +1747,10 @@ export function MapView({
           }
         }}
       >
-        <DialogContent className="sm:max-w-[400px] bg-brand-papel-light border-brand-line text-brand-grafite z-[1300]">
+        <DialogContent
+          overlayClassName="z-[1300]"
+          className="sm:max-w-[400px] bg-brand-papel-light border-brand-line text-brand-grafite z-[1310]"
+        >
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-brand-grafite">
               Confirmar alteração
@@ -1817,9 +1975,33 @@ export function MapView({
         open={saveDialog.open}
         lands={lands}
         saving={savingFeature}
+        summary={
+          saveDialog.info && saveDialog.info.measurement.area_sqm > 0
+            ? `${formatM2(saveDialog.info.measurement.area_sqm)} · ${formatMeters(
+                saveDialog.info.measurement.perimeter_m,
+              )} de perímetro`
+            : undefined
+        }
         onClose={() => setSaveDialog({ open: false, info: null })}
         onSave={handleSaveAsFeature}
       />
+
+      {/* Instrução durante a demarcação por cliques */}
+      {demarcation.active && <DemarcationHint pointsCount={demarcation.points.length} />}
+
+      {/* Terrenos cujas áreas cobrem o ponto clicado */}
+      {pointLands && pointLands.length > 0 && !demarcation.active && (
+        <PointLandsPanel
+          entries={pointLands}
+          stageById={stageById}
+          onOpenLand={(land) => {
+            setPointLands(null)
+            if (onNavigateToLandRef.current) onNavigateToLandRef.current(land)
+            else onSelectLandRef.current(land)
+          }}
+          onClose={() => setPointLands(null)}
+        />
+      )}
     </div>
   )
 }
@@ -1834,4 +2016,19 @@ function measureFmtHa(n: number): string {
 function measureFmtM(n: number): string {
   if (n >= 1000) return `${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km`
   return `${n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m`
+}
+
+// Lê properties de uma área salva (objeto ou string JSON)
+function parseFeatureProps(f: GeoFeatureRecord): Record<string, unknown> {
+  const raw = f.properties
+  if (!raw) return {}
+  if (typeof raw === 'string') {
+    try {
+      const v = JSON.parse(raw)
+      return v && typeof v === 'object' ? (v as Record<string, unknown>) : {}
+    } catch {
+      return {}
+    }
+  }
+  return raw
 }

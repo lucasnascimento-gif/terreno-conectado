@@ -58,9 +58,9 @@ export function LandProposalsTab({ landId, proposals, onRefresh }: LandProposals
           status: status,
           terms_and_conditions: terms.trim(),
           notes: notes.trim(),
-          created_by_name: user?.name || 'Ricardo Martins',
+          created_by_name: user?.name || user?.email || 'Usuário',
         },
-        user?.name || 'Ricardo Martins',
+        user?.name || user?.email || 'Usuário',
       )
 
       toast({ title: 'Proposta registrada com sucesso' })

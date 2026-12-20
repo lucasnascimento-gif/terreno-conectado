@@ -115,7 +115,7 @@ export function KanbanColumn({
 
         {lands.length === 0 && (
           <div className="h-28 border border-dashed border-brand-line rounded-xl flex items-center justify-center text-xs text-brand-grafite-muted bg-brand-papel/40">
-            Arraste um terreno até aqui
+            {canEdit ? 'Arraste um terreno até aqui' : 'Nenhum terreno nesta etapa'}
           </div>
         )}
       </div>

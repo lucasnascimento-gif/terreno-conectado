@@ -269,6 +269,7 @@ export const SCHEMA: Record<string, Record<string, ColumnKind>> = {
     reference_date: 'text',
     source_type: 'text',
     source_file_name: 'text',
+    source_file: 'text',
     units_count: 'number',
     units_data: 'json',
     notes: 'text',
@@ -362,6 +363,8 @@ export const FILE_COLUMNS: Record<string, string[]> = {
   land_documents: ['file'],
   geo_files: ['file'],
   users: ['avatar'],
+  // Arquivo original da tabela de vendas (migração 20261220000600)
+  development_sales_tables: ['source_file'],
 }
 
 export const STORAGE_BUCKET = 'anexos'
