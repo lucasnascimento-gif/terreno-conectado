@@ -431,7 +431,10 @@ export class RequestEvent {
 export function serviceClient(): SupabaseClient {
   const url = env('SUPABASE_URL') || env('VITE_SUPABASE_URL')
   const key = env('SUPABASE_SERVICE_ROLE_KEY')
-  if (!url || !key) throw new Error('SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY não configuradas.')
+  if (!url || !key) {
+    console.error('[config] faltando:', !url ? 'SUPABASE_URL' : '', !key ? 'SUPABASE_SERVICE_ROLE_KEY' : '')
+    throw new Error('SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY não configuradas.')
+  }
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
@@ -439,13 +442,21 @@ export function serviceClient(): SupabaseClient {
 export async function authFromRequest(app: App, req: Request): Promise<PbRecord | null> {
   const header = req.headers.get('authorization') || ''
   const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
-  if (!token) return null
+  if (!token) {
+    console.warn('[auth] requisição sem token de acesso')
+    return null
+  }
   const { data, error } = await app.sb.auth.getUser(token)
-  if (error || !data.user) return null
+  if (error || !data.user) {
+    console.error('[auth] token recusado pelo Supabase Auth:', error?.status, error?.message)
+    return null
+  }
   try {
     const rec = await app.findRecordById('users', data.user.id)
+    if (!rec.getBool('is_active')) console.warn('[auth] usuário desativado:', data.user.id)
     return rec.getBool('is_active') ? rec : null
-  } catch {
+  } catch (err) {
+    console.error('[auth] perfil não lido em public.users:', (err as Error).message)
     return null
   }
 }
