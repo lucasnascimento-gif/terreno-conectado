@@ -1,0 +1,19 @@
+# Publicação na Netlify: site (pasta dist) + função do servidor (netlify/functions).
+# As variáveis ficam em Site configuration > Environment variables (veja DEPLOY.md).
+[build]
+  command = "pnpm install --frozen-lockfile && pnpm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["nodemailer"]
+
+# Aplicação de página única: qualquer rota abre o index.html.
+# (As rotas /backend/v1/* são atendidas pela função "backend" antes disto.)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

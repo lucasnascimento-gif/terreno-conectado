@@ -1,0 +1,222 @@
+/* Tema escurecido do "Mapa de Terrenos" — paleta Bege Escuro #D6CFC0, Superfícies #E5E0D5, Grafite #1C1C1C e Terracota #B4552D */
+
+.map-shell {
+  background: #d6cfc0;
+}
+
+/* ---- Etiquetas sobre o mapa: texto grafite com contorno claro para contraste sobre satélite/vetor ---- */
+.land-label {
+  color: #1c1c1c;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.3;
+  text-shadow:
+    0 1px 3px rgba(242, 239, 232, 0.98),
+    0 0 8px rgba(242, 239, 232, 0.95),
+    0 0 3px rgba(255, 255, 255, 1);
+}
+.land-label strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1c1c1c;
+}
+.land-label span {
+  opacity: 0.95;
+  font-weight: 600;
+}
+
+.geo-label,
+.draw-measure-label {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  color: #1c1c1c;
+  font-weight: 700;
+  font-size: 11px;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 3px rgba(242, 239, 232, 0.98),
+    0 0 8px rgba(242, 239, 232, 0.95),
+    0 0 3px rgba(255, 255, 255, 1);
+}
+.geo-label::before,
+.draw-measure-label::before {
+  display: none;
+}
+
+/* ---- Controles do Leaflet em tema claro (Papel / Grafite / Terracota) ---- */
+.leaflet-bar {
+  border: 1px solid #c4bcac !important;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(28, 28, 28, 0.12) !important;
+  background: #e5e0d5;
+}
+.leaflet-bar a {
+  background: #e5e0d5;
+  color: #1c1c1c;
+  border-bottom: 1px solid #c4bcac;
+  width: 34px;
+  height: 34px;
+  line-height: 34px;
+  font-size: 18px;
+}
+.leaflet-bar a:hover {
+  background: #d6cfc0;
+  color: #b4552d;
+}
+.leaflet-control-attribution {
+  background: rgba(214, 207, 192, 0.92) !important;
+  color: #6e685c;
+  font-size: 10px;
+}
+.leaflet-control-attribution a {
+  color: #b4552d;
+}
+
+/* ---- Controles de desenho (Geoman) abaixo da barra flutuante e ao lado do painel ---- */
+.map-shell .leaflet-left .leaflet-top {
+  margin-top: 64px;
+  transition: margin 0.2s ease;
+}
+.map-shell.sidebar-open .leaflet-left .leaflet-top {
+  margin-left: 352px;
+}
+@media (max-width: 767px) {
+  .map-shell.sidebar-open .leaflet-left .leaflet-top {
+    margin-left: 0;
+  }
+}
+
+/* Toolbar do Geoman em tema claro */
+.leaflet-pm-toolbar {
+  background: #e5e0d5 !important;
+  border: 1px solid #c4bcac !important;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(28, 28, 28, 0.12);
+}
+.leaflet-buttons-control-button:hover,
+.leaflet-buttons-control-button:focus {
+  background-color: #d6cfc0 !important;
+}
+.leaflet-pm-toolbar .button-container .leaflet-pm-actions-container .leaflet-pm-action {
+  background-color: #e5e0d5;
+  color: #1c1c1c;
+  border-right: 1px solid #c4bcac;
+}
+.leaflet-pm-toolbar .button-container .leaflet-pm-actions-container .leaflet-pm-action:hover {
+  background-color: #d6cfc0;
+  color: #b4552d;
+}
+
+/* ---- Busca de endereço: reposicionada sob a barra flutuante, alinhada ao painel ---- */
+.map-search-wrap {
+  top: 64px !important;
+  transition: left 0.2s ease;
+}
+.map-shell.sidebar-open .map-search-wrap {
+  left: 356px !important;
+}
+@media (max-width: 767px) {
+  .map-shell.sidebar-open .map-search-wrap {
+    left: 12px !important;
+  }
+}
+
+/* Marcadores de importação (pin terracota da marca) */
+.geo-import-marker .geo-pin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #b4552d;
+  border: 2px solid #faf8f5;
+  box-shadow: 0 1px 4px rgba(28, 28, 28, 0.35);
+}
+.geo-popup {
+  font-size: 12px;
+  color: #1c1c1c;
+}
+
+/* Pin circular de terreno (terracota padrão com código ou estágio) */
+.land-pin {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background-color: var(--c, #b4552d);
+  border: 2px solid #faf8f5;
+  box-shadow: 0 2px 6px rgba(28, 28, 28, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.land-pin:hover {
+  transform: scale(1.15);
+}
+.land-pin span {
+  font-size: 9px;
+  font-weight: 700;
+  color: #faf8f5;
+  letter-spacing: -0.3px;
+  line-height: 1;
+}
+
+/* Popup de Terreno no Mapa */
+.land-map-popup .leaflet-popup-content-wrapper {
+  background: #e5e0d5;
+  color: #1c1c1c;
+  border-radius: 12px;
+  border: 1px solid #c4bcac;
+  box-shadow: 0 8px 24px rgba(28, 28, 28, 0.18);
+  padding: 0;
+  overflow: hidden;
+}
+.land-map-popup .leaflet-popup-content {
+  margin: 0;
+  line-height: 1.4;
+  min-width: 220px;
+}
+.land-map-popup .leaflet-popup-tip {
+  background: #e5e0d5;
+  border: 1px solid #c4bcac;
+}
+.land-map-popup a.leaflet-popup-close-button {
+  color: #6e685c;
+  top: 8px;
+  right: 8px;
+  padding: 4px;
+}
+.land-map-popup a.leaflet-popup-close-button:hover {
+  color: #b4552d;
+}
+
+/* Sobreposição do mapa: ordem de empilhamento dos marcadores —
+   terreno (0) < inteligência de mercado/região (300) < empreendimento (600).
+   O elemento clicado é sempre o visível: quem está por cima ganha o clique.
+   Dentro de cada ícone apenas o alvo de clique é clicável (pointer-events:auto)
+   — bolhas e visuais decorativos são pointer-events:none para não roubar o
+   clique de quem está por baixo. */
+.region-avg-marker,
+.dev-marker-icon {
+  background: transparent;
+  border: none;
+}
+.dev-marker-icon {
+  z-index: 600 !important;
+}
+.region-avg-marker {
+  z-index: 300 !important;
+}
+
+/* Arraste do alfinete de empreendimento: cursor de "pegar" durante o drag */
+.dev-marker-icon {
+  cursor: grab;
+}
+.map-shell.dev-pin-dragging,
+.map-shell.dev-pin-dragging .dev-marker-icon {
+  cursor: grabbing;
+}

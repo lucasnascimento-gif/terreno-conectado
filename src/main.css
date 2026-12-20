@@ -1,0 +1,229 @@
+/* ============================================================
+   Terreno Conectado
+   Paleta oficial da marca:
+   - Fundo base: Bege Escuro #D6CFC0
+   - Cards e superfícies: Bege Claro #E5E0D5 (destaque sobre o fundo)
+   - Preto sólido: #1C1C1C (sidebar, botões primários, cabeçalhos de tabela e títulos)
+   - Terracota: #B4552D (apenas destaque: links, badges, estados ativos, focos)
+
+   Somente comentarios de bloco (/* *\/), nunca barras duplas
+   (lightningcss falha com elas).
+   ============================================================ */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* --- Paleta oficial da marca --- */
+    --brand-papel: #d6cfc0;
+    --brand-papel-light: #e5e0d5;
+    --brand-papel-dark: #c5bdac;
+    --brand-bege: #d6cfc0;
+    --brand-surface: #e5e0d5;
+    --brand-preto: #1c1c1c;
+    --brand-grafite: #1c1c1c;
+    --brand-grafite-muted: #5c564b;
+    --brand-terracota: #b4552d;
+    --brand-terracota-hover: #9c4522;
+    --brand-terracota-active: #873b1b;
+    --brand-line: rgba(28, 28, 28, 0.14);
+    --brand-line-strong: rgba(28, 28, 28, 0.25);
+
+    /* Aliases de compatibilidade */
+    --brand-bg: #d6cfc0;
+    --brand-bg-raised: #e5e0d5;
+    --brand-bg-inset: #cbc4b4;
+    --brand-ivory: #1c1c1c;
+    --brand-muted: #5c564b;
+    --brand-orange: #b4552d;
+    --brand-orange-hover: #9c4522;
+
+    /* --- Variáveis shadcn/Tailwind --- */
+    /* HSL: Fundo Bege Escuro #D6CFC0 -> 39 19% 80% */
+    --background: 42 27.8% 92.9%;
+    /* HSL: Preto sólido #1C1C1C -> 0 0% 11% */
+    --foreground: 0 0% 11%;
+
+    /* Cards e popovers: #E5E0D5 (superfície destacada) -> 40 22% 87% */
+    --card: 40 22% 87%;
+    --card-foreground: 0 0% 11%;
+    --popover: 40 22% 87%;
+    --popover-foreground: 0 0% 11%;
+
+    /* Primária: Preto sólido #1C1C1C com texto branco #FFFFFF */
+    --primary: 0 0% 11%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Secundário e Muted */
+    --secondary: 40 18% 84%;
+    --secondary-foreground: 0 0% 11%;
+    --muted: 38 18% 82%;
+    --muted-foreground: 38 10% 33%;
+
+    /* Accent: Terracota suave com texto terracota */
+    --accent: 18 60% 93%;
+    --accent-foreground: 18 60% 35%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 0 0% 11% / 0.16;
+    --input: 0 0% 11% / 0.16;
+    --ring: 18 60% 44%;
+
+    --radius: 0.75rem;
+
+    /* Sidebar: Preto sólido #1C1C1C com texto branco */
+    --sidebar-background: 0 0% 11%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 18 60% 44%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 0 0% 18%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 0 0% 22%;
+    --sidebar-ring: 18 60% 44%;
+
+    --chart-1: 18 60% 44%;
+    --chart-2: 0 0% 11%;
+    --chart-3: 38 10% 40%;
+    --chart-4: 140 40% 38%;
+    --chart-5: 38 20% 75%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body {
+    background-color: #d6cfc0;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Inter var', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  }
+
+  /* Scrollbars discretas em tom grafite suave */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(28, 28, 28, 0.22) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(28, 28, 28, 0.22);
+    border-radius: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* Foco da marca em terracota */
+  :focus-visible {
+    outline: 2px solid rgba(180, 85, 45, 0.7);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  /* Scrollbar horizontal discreta para barras de abas que rolam de lado */
+  .scrollbar-thin-discreet {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(28, 28, 28, 0.18) transparent;
+  }
+  .scrollbar-thin-discreet::-webkit-scrollbar {
+    height: 4px;
+  }
+  .scrollbar-thin-discreet::-webkit-scrollbar-thumb {
+    background-color: rgba(28, 28, 28, 0.18);
+    border-radius: 4px;
+  }
+  .scrollbar-thin-discreet::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .bg-brand-papel {
+    background-color: #d6cfc0;
+  }
+  .bg-brand-papel-light {
+    background-color: #e5e0d5;
+  }
+  .bg-brand-papel-dark {
+    background-color: #c5bdac;
+  }
+  .bg-brand-surface {
+    background-color: #e5e0d5;
+  }
+  .text-brand-grafite {
+    color: #1c1c1c;
+  }
+  .text-brand-grafite-muted {
+    color: #5c564b;
+  }
+  .text-brand-terracota {
+    color: #b4552d;
+  }
+  .bg-brand-terracota {
+    background-color: #b4552d;
+  }
+  .border-brand-line {
+    border-color: rgba(28, 28, 28, 0.14);
+  }
+  .border-brand-line-strong {
+    border-color: rgba(28, 28, 28, 0.25);
+  }
+
+  /* Aliases legados */
+  .bg-brand-bg {
+    background-color: #d6cfc0;
+  }
+  .bg-brand-raised {
+    background-color: #e5e0d5;
+  }
+  .bg-brand-inset {
+    background-color: #cbc4b4;
+  }
+  .text-brand-ivory {
+    color: #1c1c1c;
+  }
+  .text-brand-muted {
+    color: #5c564b;
+  }
+  .text-brand-orange {
+    color: #b4552d;
+  }
+  .bg-brand-orange {
+    background-color: #b4552d;
+  }
+}
+
+/* Página de login: hero em bege escuro #D6CFC0 da marca, com grade sutil e brilho terracota */
+.login-hero {
+  background-color: #d6cfc0;
+  background-image:
+    radial-gradient(ellipse 60% 50% at 70% 20%, rgba(180, 85, 45, 0.08), transparent 70%),
+    linear-gradient(180deg, rgba(28, 28, 28, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(28, 28, 28, 0.04) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    48px 48px,
+    48px 48px;
+}
+
+/* Tipografia espaçada da marca (maiúsculas, tracking largo) */
+.brand-wordmark {
+  text-transform: uppercase;
+  letter-spacing: 0.35em;
+  font-weight: 600;
+  color: #1c1c1c;
+}
+
+/* Sombra suave sobre cartões no tema claro */
+.card-shadow {
+  box-shadow: 0 4px 20px rgba(28, 28, 28, 0.08);
+}
